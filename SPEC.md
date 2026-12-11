@@ -1,205 +1,246 @@
-# Product specification — pr-review
+# Product specification — pr-review v2
 
-> Status: draft. A coding agent must not implement product code until this specification is approved through Genesis.
+> Status: draft v2. Supersedes v1 (2026-10-23, in git history). No coding agent may implement product code until Genesis approves this specification.
 
 ## Problem
 
-Enterprise engineering teams need pull requests reviewed quickly and consistently, but human review is slow and misses security and correctness defects, while naive AI reviewers hallucinate, ignore whether tests actually pass, and risk leaking proprietary code. pr-review is a commercial, self-hosted AI review agent: on each GitHub pull request it checks out the exact commit in an isolated sandbox, runs the project's tests and coverage, analyses the diff with an LLM across correctness, security, performance and maintainability, grounds findings in real test failures and uncovered lines, and posts inline comments plus a summary review. Reference design: https://www.antern.co/blogs/production-grade-ai-pr-review-agent/ (adopted: signed webhook ingress, idempotency, durable queue, typed findings, retries/fallbacks, append-only audit trail, selective high-value findings, injection guard; deliberately not adopted in v1: vector RAG, LangGraph, dashboard UI, HITL gate).
+Teams whose code must not leave their network (fintech, healthcare, government contractors, agencies under NDA, security-conscious startups) lack a good AI pull-request reviewer; commercial tools sell self-hosting only on enterprise plans. Clients rejected the v1 prototype: about ten manual install steps and no check; a model that saw one file's diff plus 40 lines, with no PR description, CI results or memory, and unmeasured precision; one review per commit, ignoring replies, commands, drafts and closed PRs, leaving old comments behind.
 
-Desired outcome: every opened/updated PR receives a trustworthy review within minutes, no PR is silently lost or reviewed twice, and no customer code or secret is exposed outside the customer's own infrastructure and the configured LLM API.
+v2 is a self-hosted AI reviewer for GitHub.com and GitHub Enterprise Server, installed with one command and two clicks. It reviews with PR intent, a repo map and CI results, verifies each finding before posting, reviews only what changed, joins the PR conversation, remembers repo rules and team feedback, shows its value on a dashboard, and has its precision measured every release. The model runs inside the customer's network. The v1 foundation stays: signed webhook intake, durable job state, idempotent posting, redaction, prompt-injection guard.
+
+Outcome: install in minutes on own infrastructure; comments accurate enough to act on; no PR lost or reviewed twice; no code or secret leaves customer infrastructure, GitHub and the chosen model endpoint.
 
 ## Users
 
-- Reviewer/developer (PR author and reviewers): receives inline comments and a summary on their PR; needs low-noise, actionable, severity-ranked findings.
-- Platform/DevOps engineer (operator): installs the GitHub App, deploys docker-compose, configures env vars, monitors queue/health, replays dead-lettered jobs.
-- Security/compliance owner: needs assurance on data handling, sandboxing, audit history and secret redaction.
-- Product buyer (enterprise engineering lead): needs cost visibility and reliability evidence.
-- Affected: repository maintainers whose code is cloned and executed in sandboxes.
+- Reviewer/developer: gets walkthrough and inline comments, replies, uses commands; needs low-noise findings.
+- Operator (platform/DevOps): installs, completes setup, picks model, watches setup check and dashboard, retries failed jobs.
+- Repo admin/team lead: writes rules, edits learnings, reads acceptance rates.
+- Security/compliance owner: needs assurance on data handling, egress, secret storage, audit trail, comment traceability.
+- Product buyer (engineering lead): needs evidence of precision and near-zero running cost.
+- Affected: maintainers whose code is fetched and, in sandbox mode only, executed.
 
 ## Functional requirements
 
+Install and setup
+- FR-1: `install.sh` checks Docker and Compose, fetches compose file, generates `POSTGRES_PASSWORD` and `APP_SECRET_KEY` into mode-600 `.env`, starts stack, prints setup URL with one-time token. `install.sh upgrade` pulls new images; migrations run on start; data stays in Postgres volume.
+- FR-2: Setup page (GitHub.com or GHES URL) takes admin password and public URL or tunnel choice, creates GitHub App by manifest flow, redirects to install. App ID, private key and webhook secret go to `app_config`, Fernet-encrypted with `APP_SECRET_KEY`; nothing is copied by hand.
+- FR-3: Setup offers local Ollama model (default) or customer-controlled endpoint via presets (Azure OpenAI, AWS Bedrock, Google Vertex, vLLM, any OpenAI-compatible server), with per-endpoint keys. It states default's hardware needs, warns on undersized model, offers no free hosted tier that trains on inputs. Code never goes to model customer did not choose.
+- FR-4: Setup check runs probes returning `ok | warn | fail` plus plain fix: `github_api`, `webhook_roundtrip`, `app_permissions`, `model_responds`, `model_capacity`, `database`, `sandbox` (only if enabled). It runs after setup, on every start, and on demand from dashboard.
+- FR-5: Default stack is `app` and `postgres`; compose profiles `ollama`, `tunnel`, `sandbox` optional. `app` runs web and workers in one process (`ROLE=all`) or separately (`ROLE=web|worker`). Environment holds only `DATABASE_URL`, `APP_SECRET_KEY`, `ROLE`, `DATA_DIR`, `PUBLIC_URL`; all other configuration lives in `app_config`, edited in dashboard. No Redis.
+
 Intake and connector
-- FR-1: The API exposes a GitHub webhook endpoint that verifies `X-Hub-Signature-256` (HMAC-SHA256, constant-time compare) on the raw body before any parsing or work; invalid or missing signatures are rejected with 401 and no job is created.
-- FR-2: The webhook handler acts only on `pull_request` events (opened, synchronize, reopened, ready_for_review), ignores other events/actions with 2xx, and persists + enqueues a review job, then acknowledges in a single fast response without doing analysis inline.
-- FR-3: Webhook handling is idempotent on `X-GitHub-Delivery` and on (repo, PR, head SHA): redeliveries are acknowledged and dropped; a new push to the same PR supersedes and cancels queued/running jobs for the older SHA.
-- FR-4: The API rate-limits the webhook endpoint per source IP and per installation (Redis-backed), returning 429 with `Retry-After` when exceeded.
-- FR-5: All platform interaction (verify event, fetch PR metadata/diff, clone token, post review) goes through a `Connector` interface; GitHub is the only v1 implementation, authenticating as a GitHub App (installation tokens, short-lived, never persisted).
+- FR-6: Webhook endpoint verifies `X-Hub-Signature-256` (HMAC-SHA256, constant-time compare) on raw body before parsing; bad or missing signature gets 401 and no job.
+- FR-7: Handler accepts `pull_request` (opened, synchronize, reopened, ready_for_review, converted_to_draft, closed, edited), `issue_comment`, `pull_request_review_comment`, `pull_request_review_thread`, `check_suite`, `check_run` (rerequested); all else gets 2xx, ignored. It persists job of right kind (`review`, `reply`, `feedback`, `reconcile`, `ci_followup`, `cancel`) and acknowledges without analysing inline.
+- FR-8: Webhooks are idempotent on `X-GitHub-Delivery` and per-kind dedupe key; redeliveries are acknowledged and dropped; new head SHA supersedes queued and running review jobs for older SHA.
+- FR-9: Webhook endpoint is rate-limited per source IP and installation by per-container in-process token bucket, honouring trusted proxies; excess gets 429 with `Retry-After`.
+- FR-10: GitHub connector (GitHub.com and GHES) handles all platform calls as GitHub App, using short-lived installation tokens, never persisted. App requests Pull requests write, Contents read, Issues write, Checks write, Actions read, Metadata read; tokens are scoped to operation.
 
-Workspace and sandbox
-- FR-6: For each job the system clones/fetches the repository and checks out the exact head commit SHA (and base SHA for diffing) into a unique ephemeral workspace, verifying `HEAD == expected SHA`; the workspace is destroyed on job completion or failure.
-- FR-7: Repository code (tests, linters, build) executes only inside a rootless-Docker sandbox container created per test run (gVisor is a later option, not v1) that is resource-limited (CPU, memory, pids, wall-clock), network-disabled by default, non-root, with a read-only base image and an ephemeral workdir (only workspace/tmp writable), no Docker socket, and no environment secrets.
-- FR-8: The runner auto-detects project type (Node/TypeScript, Python, Go, Rust) from manifest files (package.json, pyproject.toml/requirements.txt/setup.py, go.mod, Cargo.toml), supports polyglot repos, and reports "unsupported/unknown" without failing the review.
-- FR-9: The runner executes the matching test tool (jest, pytest, `go test`, `cargo test`) with coverage enabled where available, using diff-aware filtering (tests related to changed files/packages) and falling back to the full suite under a time cap when no mapping is found.
-- FR-10: Dependency installation, when required, is performed in a separate sandbox step whose only network path is a configurable allowlisted package registry/proxy; the test step then runs with network disabled. Operator can disable test execution globally or per repo.
-- FR-11: A per-repo optional config file (`.pr-review.yml`) may set test command override, timeouts, path ignores, enabled categories, and severity threshold; missing or invalid config falls back to defaults and surfaces a notice in the summary rather than failing.
+Repository access
+- FR-11: Each repo has one bare mirror on data volume. Each job fetches PR head and base incrementally, uses temporary `git worktree` at head commit, checked against expected SHA, removed afterwards. Git runs with no hooks, no symlinks, askpass token, HTTPS only, size cap; fetches per repo are serialised.
 
-Parsing
-- FR-12: Parsers convert test output (jest JSON, pytest junit XML/JSON, `go test -json`, cargo test output), coverage reports (lcov, coverage.xml/json, go cover profile) and linter output (Ruff, Flake8, ESLint) into versioned Pydantic models: per-test status, failure message, truncated sanitized log excerpts, per-file uncovered line ranges.
-- FR-13: Diff parsing produces tokenized chunks bounded to a configurable token budget, each with changed hunks plus enclosing function/class context (AST via `ast` for Python and tree-sitter for other languages; line-window fallback for unparseable files), skipping binary, generated, lock and vendored files.
+Review engine
+- FR-12: Planner splits diff (incremental or full) into groups by file and symbol, skips binary, generated, lock, vendored and ignored files, sizes groups from `ModelInfo`, applies per-group and per-review token budgets. When budget runs out, high-risk files (security-relevant paths, most-referenced symbols) go first, not alphabetically.
+- FR-13: Per-commit repo map, built with pinned tree-sitter language pack, indexes definitions and references in Python, JavaScript/TypeScript, Go, Java, C# and Rust, ranks symbols by references to changed symbols, trims to token budget, caches per (repo, commit) with LRU eviction. Other languages get diff-level review with enclosing lines and summary note.
+- FR-14: Each group's context holds PR title, description and linked issue text, changed code with enclosing function or class, repo map (callers, callees, types, related tests), repo rules, relevant learnings.
+- FR-15: One model call per group checks correctness, security and performance, returning candidates as schema-validated `Finding` (category, severity critical/major/minor, file_path, line_start/line_end, evidence, title, explanation, optional suggestion, confidence, fingerprint, source of llm/linter/ci/static). Groups run in parallel up to concurrency cap. AI never reports style.
+- FR-16: Every finding must quote its exact code line; one whose quote does not match head file at `line_start` is dropped before verification.
+- FR-17: Second model pass with wider context (whole function and callers) labels each candidate `confirmed | rejected | uncertain`; only `confirmed` posts.
+- FR-18: Findings dedupe across categories by fingerprint (file, enclosing symbol, category, normalised title); those below confidence bar are not posted. Inline comments are capped per review (default 25; secret findings exempt); findings outside PR diff go in walkthrough.
+- FR-19: Review opens with walkthrough (file-by-file changes, risk notes, CI/test status, diff-level languages, degraded-mode notices), then inline comments with severity, short explanation and, where possible, multi-line GitHub suggestion block. Linter findings post inline as deterministic style comments.
+- FR-20: Untrusted PR content (title, body, diff, comments, file contents, CI logs) reaches model as nonce-delimited data under fixed system prompt; model output cannot trigger tool execution, config change or secret access (model has no tools); injection guard flags override patterns and logs event.
+- FR-21: Linters run in app container on worktree with only configs that cannot run repo code: ruff (Python), biome (JS/TS), Checkstyle and PMD with bundled config (Java). Go, C# and Rust lint findings come from CI annotations when present. Lint findings are capped, version-pinned, posted with `source="linter"`.
+- FR-22: Deterministic secret scan runs on diff. If model fails, review still posts linter, CI and secret-scan findings, says AI part is missing, marks check run partial.
 
-AI analysis
-- FR-14: The LLM layer analyses each chunk across categories: correctness/logic, security (OWASP Top 10, hard-coded secrets, injection), performance (algorithmic complexity, N+1 queries), and style/maintainability aligned with the repo's detected linter configuration.
-- FR-15: All LLM output is validated against a Pydantic `Finding` schema (severity CRITICAL/MAJOR/MINOR/INFO, category, file_path, line_start/line_end, summary, rationale, optional suggestion, confidence); invalid output (more likely from local Ollama models) triggers a bounded Pydantic-validation repair/re-ask retry, then the chunk is recorded as failed (not silently dropped).
-- FR-16: Findings are correlated with test and coverage results: a finding on a failing-test location or uncovered changed line is annotated and may have severity raised by deterministic rules; failing tests with no matching finding are reported in the summary. Severity mapping and final routing rules are deterministic code, not LLM-decided.
-- FR-17: The aggregator deduplicates findings by (file, line range, category), drops findings not located on lines present in the PR diff (they go to the summary instead), applies a configurable minimum severity/confidence, and caps comment count.
-- FR-18: LLM calls go through a provider-agnostic layer built on LiteLLM (Python). The default/dev provider is Ollama running locally (free, no API key, code never leaves the host); operators may switch to any LiteLLM-supported provider (OpenAI, Gemini, etc.) by changing `.env` (model name and bring-your-own key). A configurable model per role (review, triage) and a configurable fallback model chain are supported; retries use exponential backoff and jitter on 429/5xx/timeouts honoring `Retry-After`; the next model in the fallback chain is used after retries are exhausted; per-job token/cost budget and a daily cost cap that stops new LLM calls when exceeded.
-- FR-19: Untrusted PR content (diff, comments, file contents, test logs) is passed to the LLM as clearly delimited data under a fixed system prompt; model output can never trigger tool execution, config change or secret access; an injection guard flags known override patterns and the event is recorded.
+Model layer
+- FR-23: Model calls go through LiteLLM in three roles: `generate` (candidates, walkthrough), `verify` (confirmation, reconcile), `chat` (replies, `/explain`). `temperature=0` for generate and verify; `num_ctx` comes from `ModelInfo` (context window, output limit, JSON reliability, cost), built from presets and capacity probe, which also sets per-model concurrency cap. Retries use exponential backoff with jitter on 429/5xx/timeouts, honouring `Retry-After`; fallback model chain supported; per-review budget and daily cost cap stop new calls when exceeded.
+- FR-24: Every call uses versioned prompt (`engine/prompts/<role>.v<N>.md`) and Pydantic schema per role, validates output with one repair re-ask, returns parsed result or explicit failure. Each call records `llm_calls` row with role, `prompt_id@version`, model, tokens, latency, outcome, `schema_ok`.
 
-Posting
-- FR-20: The system posts one GitHub review containing inline comments (with suggestion blocks where applicable) and a summary (verdict counts by severity, test/coverage status, degraded-mode notices, skipped files/chunks); posting is idempotent per (PR, head SHA) so retries never duplicate comments, and stale reviews for superseded SHAs are not posted.
-- FR-21: The review event is `COMMENT` only by default (decided); an operator config option may enable `REQUEST_CHANGES` when CRITICAL findings exist. There is no human approval gate before posting in v1. GitHub secondary rate limits and 5xx are retried with backoff; inline-position failures degrade to summary text.
+PR lifecycle
+- FR-25: Bot stores `last_reviewed_sha` per PR. Push is reviewed as `last_reviewed_sha..head`; if that SHA is not ancestor of head (force-push), full PR is reviewed and findings matching open bot comment's fingerprint are skipped.
+- FR-26: On each push reconcile job asks verifier whether issue persists for each open bot comment whose anchored lines changed; if not, it resolves thread with "Fixed in `<sha>`". Comments whose anchor lines are deleted are marked outdated; unresolved thread reopens comment resolved as ignored.
+- FR-27: Draft PRs are skipped until ready_for_review unless someone runs `/review`; converting to draft, closing or merging supersedes running jobs and nothing more is posted.
+- FR-28: "PR Review" check run goes in-progress, then success, neutral or partial; its Re-run button (`check_run` rerequested) starts full review.
+- FR-29: Posting is idempotent per (PR, head SHA): retries never duplicate comments, superseded SHAs get no stale review, existing-review marker counts only if our App wrote it, inline-position failure degrades to summary text. Review event is `COMMENT`; operator setting may use `REQUEST_CHANGES` when confirmed critical finding exists. GitHub secondary rate limits and 5xx retry with backoff.
+
+Conversation and memory
+- FR-30: Bot ignores its own comments and events. It accepts commands and replies only from users whose `author_association` is OWNER, MEMBER or COLLABORATOR. Bot reacts with 👀 when it starts on command.
+- FR-31: Reply to bot comment, or `/explain`, gets one in-thread answer per message from same context builder; reply role has no tools.
+- FR-32: `/review` re-runs review on current commit (including draft); `/ignore` in reply to comment, 👎 reaction, or reply such as "not an issue" resolves thread and saves learning. `chat` model classifies replies as dismissal or question; if unsure, it answers as question.
+- FR-33: Review rules are `rules:` list in `.pr-review.yml` (up to 50 items, 300 characters each), read from base branch so PR cannot change its own rules, included in every review. Missing or invalid config gives defaults and walkthrough notice.
+- FR-34: Learnings (repo, path glob, category, text, source ignore/reaction/reply/admin, hits) are selected per file group by path glob and category, ranked by keyword overlap with hunk; top 5 join prompt. Admins can list, edit and delete rules and learnings in dashboard; `hits` shows stale ones.
+
+CI and sandbox
+- FR-35: Review never waits for CI. On `check_suite` completed, bot fetches failing check runs, annotations and last 200 lines of failing job logs, parses test failures, correlates them with posted findings, posts follow-up only if failure confirms finding or reveals something new, and updates check run.
+- FR-36: Sandbox mode is off by default; admin page and `sandbox` profile enable it. When on, repo tests run only in per-run container that is resource-limited (CPU, memory, pids, wall-clock), network-disabled, non-root, with read-only base image, no environment secrets, no Docker socket; setup check covers it. When off, test results come only from CI.
 
 Pipeline and persistence
-- FR-22: Jobs are delivered through Redis + ARQ, with Postgres as source of truth (job state, idempotency keys, review history, dead-letter); stages (fetch, detect, test, parse, analyse, aggregate, post) are individually recorded, idempotent and resumable, so a crashed worker's job is re-leased and continues from the last completed stage.
-- FR-23: Failed stages retry with exponential backoff up to a max attempts; exhausted jobs move to a dead-letter state with reason, and a CLI/admin endpoint lists, inspects and requeues dead-lettered jobs. A PR whose analysis fails partially still receives a summary stating what was not covered.
-- FR-24: Postgres persists review/run history: jobs, stage attempts, test run summaries, findings (metadata and line references, not source code), LLM call metadata (model, tokens, cost, latency, outcome), posted comment IDs, and an append-only event log.
-- FR-25: A retention job purges workspaces, raw logs and records older than the configured retention (default 30 days, configurable). Source code is never persisted; only sanitized findings and metadata are kept.
-- FR-26: Operators have an authenticated admin API (token-based) for job status, history, DLQ operations and cost summaries; no UI in v1.
+- FR-37: Jobs live in Postgres with `kind`, `payload`, `dedupe_key`, `run_after`. Workers claim with `SELECT … FOR UPDATE SKIP LOCKED` plus lease; `LISTEN/NOTIFY` wakes idle workers and 30 s poll covers missed notifications; sweeper honours `run_after`.
+- FR-38: `review` kind runs resumable, individually recorded stages (fetch, signals, engine, post); other kinds are single-step, idempotent on GitHub ids. Failed jobs retry with exponential backoff up to maximum, then go dead-letter with reason; admins list, inspect and retry them in dashboard or admin API.
+- FR-39: Postgres persists jobs, stage attempts, pull-request state, review comments (Finding fields, GitHub comment and thread ids, status, resolving SHA, `llm_call_ids` for generate and verify), learnings, `llm_calls`, `app_config`, append-only event log. Source code is never persisted, only metadata, line references and redacted, length-capped excerpts.
+- FR-40: Retention job purges workspaces, raw logs and records older than configured retention (default 30 days); uninstalling App from repo deletes its mirror and repo-map cache; cache is size-capped with LRU eviction.
 
-Delivery
-- FR-27: The repository ships a docker-compose stack (api, worker, Postgres, Redis, migration job), a sandbox runner image per supported language, a README (install, GitHub App setup, env vars, local testing, deployment, troubleshooting), and `.env.example`.
+Dashboard and admin
+- FR-41: Server-rendered dashboard (FastAPI, Jinja, vendored HTMX, no Node build) shows overview (PRs reviewed, comments posted, acceptance rate of resolved/applied/👍 against 👎/ignored, issues caught by severity over time), per-repo numbers with top rule hits, rules and learnings, system (model health and latency, queue, failed jobs with Retry, setup check).
+- FR-42: Dashboard and admin API require admin password (argon2 hash, session cookie); `/metrics` (Prometheus, derived from Postgres to span containers) requires bearer token; `/healthz` and `/readyz` are open.
+
+Evaluation
+- FR-43: `eval/` runs Martian offline benchmark (50 PRs, 173 golden comments), feeding each PR's diff and checkout to engine, plus our own C# and Rust cases in same format, judged by configurable model (current: `gpt-oss-120b` on Groq's free tier); it reports precision, recall, F and review time per model, and results are committed per release. Published numbers name judge. Judge never sees customer code.
+- FR-44: CI runs 10-PR smoke subset whenever `engine/prompts/**` or `engine/schemas.py` changes, failing on schema errors or precision drop; release pipeline runs full eval and fails release if precision drops more than 3 points from previous release.
 
 ## Non-functional requirements
 
 Security
-- NFR-1: Secrets (webhook secret, App private key, LLM provider API key, if any; none for default Ollama) come only from environment/secret files, are never logged, persisted to the DB, placed in prompts, or passed into sandboxes.
-- NFR-2: Sandbox escape surface is minimised: no privileged mode, no host mounts beyond the workspace, seccomp default profile, dropped capabilities, and the worker never executes repo code outside the sandbox.
-- NFR-3: Clone/checkout uses short-lived installation tokens kept out of git config/remote URLs persisted in the workspace and out of logs; git hooks and submodule/LFS auto-execution are disabled.
-- NFR-4: Admin and webhook endpoints fail closed; constant-time secret comparison; request body size limit; dependencies pinned and audited in CI.
+- NFR-1: Secrets (App private key, webhook secret, per-endpoint model keys) are encrypted at rest with `APP_SECRET_KEY`, never logged or put in prompts or sandboxes; rotating key re-encrypts every value in one transaction.
+- NFR-2: Untrusted repository code never runs in app process: linters use bundled configs only, tests run only in opt-in sandbox, git hooks, symlinks and submodule/LFS auto-execution are off, clone tokens never appear in git config, remote URLs or logs.
+- NFR-3: Webhook, setup, dashboard, admin and metrics endpoints fail closed; secrets compare in constant time; request bodies are size-limited; setup needs one-time token, which expires after 24 hours or when setup completes, after which `/setup` needs admin session; CI pins and audits dependencies.
 
 Privacy
-- NFR-5: Source code and test logs are never written to application logs or persistent storage; only metadata, line references and redacted, length-capped excerpts are stored. A redaction filter (known secret patterns, high-entropy tokens, env values) is applied to logs, stored excerpts and outbound LLM payloads.
-- NFR-6: The only external egress of code is to the configured LLM provider and GitHub (none to any third party with the default local Ollama); this is documented, and no telemetry is sent to the vendor.
+- NFR-4: Redaction filter (known secret patterns including Slack, Stripe, Google and JWT, high-entropy tokens, env values) covers logs, stored text, outbound model payloads and posted bodies including suggestion blocks.
+- NFR-5: Source code and CI logs never reach application logs or persistent storage beyond mirror and temporary worktree on data volume.
+- NFR-6: Code leaves only to GitHub and customer's chosen model endpoint (nowhere with local Ollama); no telemetry goes to vendor, dashboard loads no CDN assets. Release eval judge sees only public benchmark PRs.
 
-Reliability and data pipeline
-- NFR-7: No acknowledged webhook is lost: an event is durably persisted before a 2xx is returned; the worker supports at-least-once delivery with idempotent stages, giving effectively-once review posting.
-- NFR-8: Recovery: after killing a worker mid-job, the job is resumed or retried within the lease timeout (default 5 min) with no duplicate comments.
-- NFR-9: Every external call (GitHub, LLM, git, sandbox) has a timeout; one stalled stage cannot hang a job past its overall deadline; circuit breaker on repeated provider failures.
-- NFR-10: Degradation is explicit: when tests, a model or a chunk fails, the review still posts with a clear notice (slower-but-correct, never silently incomplete).
-- NFR-11: Schema changes use versioned migrations; stage payloads and Pydantic schemas are versioned for forward-compatible replay.
+Reliability
+- NFR-7: No acknowledged webhook is lost: events persist durably before 2xx; delivery is at-least-once with idempotent handlers, giving effectively-once posting.
+- NFR-8: After worker is killed mid-job, job resumes or retries within lease timeout (default 5 minutes) with no duplicate comments.
+- NFR-9: Every external call (GitHub, model, git, sandbox) has timeout; stalled stage cannot hang job past its deadline; per-model circuit breaker stops calls to repeatedly failing model during cool-down.
+- NFR-10: Degradation is explicit: when model, linter, CI fetch or file group fails, review still posts with notice and partial check run.
+- NFR-11: Schema changes use versioned migrations (v2 drops v1 `comments`, `findings` and `test_runs` tables without backfill); prompts, stage payloads and schemas are versioned.
 
 Observability
-- NFR-12: Structured JSON logs with correlation IDs (delivery ID, job ID, stage); `/healthz` and `/readyz` endpoints; Prometheus `/metrics` with queue depth, stage latency, retries, DLQ size, LLM tokens/cost, sandbox failures.
-- NFR-13: Every job has a queryable timeline of stage events (append-only) sufficient to explain any posted comment and its cost.
+- NFR-12: Structured JSON logs carry correlation IDs (delivery, job, stage); `/healthz`, `/readyz` and `/metrics` expose queue depth, job outcomes, DLQ size, model tokens, cost and latency.
+- NFR-13: Every posted comment stores `llm_calls` ids that generated and verified it, tracing it to model and prompt version; every job has queryable append-only event timeline.
 
 Performance and cost
-- NFR-14: Webhook p95 response < 500 ms excluding network; for a median PR (<= 500 changed lines, test suite <= 5 min) review posted within 10 minutes of the event; sized for a target of ~100 PRs/hour and repos up to 1 GB; workers scale horizontally via configurable concurrency.
-- NFR-15: Cost control: only diff chunks (not whole repos) are sent to the LLM, with per-job and daily budgets; cheap model used for triage; prompt caching used where the selected provider supports it (local Ollama has no per-token cost).
+- NFR-14: Webhook p95 response under 500 ms excluding network. Cost control: only changed groups plus bounded repo-map context go to model, incremental review skips old code, local Ollama has no per-token cost. Eval results record review time. Target: PR of up to 500 changed lines reviewed within 10 minutes on server hardware tier; laptop-tier times are reported, not gated.
+
+Usability
+- NFR-15: On fresh Linux host, first-time user reaches first posted review in 15 minutes or less, with at most 3 commands and zero values copied by hand.
 
 Quality and maintainability
-- NFR-16: Typed, linted (Ruff, mypy) Python 3.12 with src layout; unit + mocked-integration test coverage >= 85% on non-sandbox code; final code contains no TODOs, stubs or pseudocode.
-- NFR-17: The test suite runs offline with no API keys (mocked LiteLLM/LLM, GitHub, git remote; no network) and covers broken code, missing/invalid config, failing tests, LLM and GitHub timeouts/429s, and invalid LLM output.
+- NFR-16: Python 3.12 with src layout; Ruff, mypy, import-linter and pip-audit clean in CI; coverage at least 85%; final code has no TODOs, stubs or pseudocode.
+- NFR-17: Tests use real services, not mocks: real Postgres, real local model, local fault servers serving recorded GitHub responses; Playwright smoke tests cover setup and dashboard; end-to-end run on sandbox GitHub repo with dev App precedes release.
+- NFR-18: CI enforces module boundaries: `engine/` imports only `ModelClient` protocol and its own types (no web, jobs, github, store, git, sqlalchemy or httpx), and layers run web/jobs, then github/git/signals/store/checks/sandbox, then engine/llm, then core.
+- NFR-19: Runs on Linux host with Docker and Compose; works on air-gapped networks with local model.
 
 ## Constraints
 
-- Python + FastAPI + Pydantic only; no JS/TS in the product (the human cannot maintain it). Prefer stdlib and well-known libraries (httpx, SQLAlchemy/psycopg, a Redis-backed job library, tenacity, tree-sitter, Docker SDK); avoid custom frameworks.
-- v1 platform GitHub only, as a GitHub App; GitLab later via the Connector interface.
-- v1 deployment self-hosted via docker-compose (api, worker(s), Postgres, Redis); Docker is required on the worker host for sandboxes.
-- LLM: provider-agnostic via LiteLLM; default/dev provider is local Ollama (free, no key); other providers (OpenAI, Gemini, ...) selected via `.env` with bring-your-own keys.
-- Human approval gate before posting, licensing/billing, and stronger isolation (gVisor/Firecracker) are out of scope for v1.
-- Simplicity and low build cost take priority over breadth.
-- Customer code is confidential; untrusted repository code must never run on the worker process or with network or secrets.
+- Python + FastAPI + Pydantic; Jinja + vendored HTMX, no Node build; prefer stdlib and well-known libraries (httpx, SQLAlchemy/psycopg, LiteLLM, tenacity, tree-sitter, cryptography); no custom frameworks.
+- GitHub only, as GitHub App, on GitHub.com and GHES; GitLab later via connector.
+- Self-hosted; Postgres is only stateful dependency (queue, state, memory, config); Docker required.
+- Models: local Ollama default or customer-controlled endpoint; code goes to no other model.
+- Review is fixed workflow (routing, chaining, parallel groups, verify), not free-roaming agent.
+- Customer code is confidential; untrusted repository code never runs in app process.
+- Open-core is working commercial assumption, not final; v2 builds no billing or licence gating.
 
 ## Non-goals
 
-- GitLab, Bitbucket or other connectors in v1 (interface only).
-- Multi-tenant SaaS hosting, tenant isolation, billing/metering, user accounts and SSO.
-- Web dashboard/UI; vector-DB code retrieval (RAG), embeddings and codebase indexing.
-- Human-in-the-loop approval gate before posting (decided non-goal for v1), feedback/dispute learning loop.
-- Licensing, license keys and billing (out of scope for v1).
-- Auto-fix commits, auto-merge, or pushing code to the customer repo.
-- Languages beyond Node/TS, Python, Go, Rust; Kubernetes/Helm manifests.
-- Guaranteeing detection of all bugs or vulnerabilities; this is advisory review.
+- GitLab, Bitbucket, Azure DevOps (GitLab self-managed is next); GitHub Action install mode; polling mode.
+- Vector index of codebase; agentic repo exploration by model.
+- Hosted SaaS or relay, billing, licence enforcement, SSO.
+- Deep C/C++ support (diff-level only); README and documentation rewrite.
+- Auto-fix commits, auto-merge, pushing code to customer repo.
+- Guaranteeing detection of all bugs or vulnerabilities; review is advisory.
 
 ## Trust boundaries and threat model
 
-Boundaries: (1) Internet to API; (2) API/worker to sandbox containers running untrusted repo code; (3) PR content to LLM prompt; (4) system to GitHub and LLM external APIs; (5) logs/DB to operators.
+Boundaries: (1) Internet to web app; (2) PR content to model prompt; (3) app to GitHub and model endpoint; (4) app to opt-in sandbox running untrusted repo code; (5) logs, DB, dashboard to operators; (6) setup page to GitHub during App creation.
 
 | Threat | Mitigation (requirements) |
 |---|---|
-| Webhook forgery/replay/flood | FR-1, FR-3, FR-4, NFR-4 |
-| Malicious repo code in test runner (RCE, exfiltration, crypto-mining, fork bombs, container escape) | FR-7, FR-10, NFR-2, NFR-3 |
-| Prompt injection via PR title/diff/comments/logs | FR-19, FR-15, FR-17 (no tool access, schema-validated output, deterministic severity) |
-| Secret leakage via logs, DB, prompts, comments | NFR-1, NFR-5, FR-24 |
-| Stolen installation token or checkout credentials | NFR-3, FR-5 |
-| Duplicate/ghost comments, lost jobs | FR-3, FR-20, FR-22, NFR-7 |
-| Cost-exhaustion via spam PRs | FR-4, FR-18, NFR-15 |
+| Webhook forgery/replay/flood | FR-6, FR-8, FR-9, NFR-3 |
+| Malicious repo code (via linter config, hooks, tests) | FR-11, FR-21, FR-36, NFR-2 |
+| Prompt injection via PR title/diff/comments/CI logs | FR-20, FR-16, FR-17, FR-24 (no tools, evidence rule, verify, schema-validated output) |
+| Secret leakage via logs, DB, prompts, comments | NFR-1, NFR-4, NFR-5, FR-39 |
+| Stolen App credentials or tokens | FR-2, FR-10, NFR-1, NFR-2 |
+| Unauthorised commands, setup hijack, dashboard access | FR-30, FR-42, NFR-3 |
+| PR rewrites its own review rules | FR-33 |
+| Marker spoofing, duplicate or ghost comments, lost jobs | FR-8, FR-29, FR-37, FR-38, NFR-7 |
+| Cost exhaustion via spam PRs | FR-9, FR-12, FR-23, NFR-14 |
+| Code sent to an unapproved model | FR-3, NFR-6 |
 
 ## Acceptance criteria
 
-- AC-1: A webhook POST with missing or wrong `X-Hub-Signature-256` returns 401 and creates no job or DB row; a correctly signed one returns 2xx. (FR-1)
-- AC-2: Replaying the same `X-GitHub-Delivery` twice yields exactly one job; a new head SHA on the same PR cancels the older SHA's pending job. (FR-3)
-- AC-3: Exceeding the configured rate returns 429 with `Retry-After`; requests within limit succeed. (FR-4)
-- AC-4: Non-PR events and ignored PR actions return 2xx and enqueue nothing. (FR-2)
-- AC-5: After a job, the workspace HEAD equaled the requested SHA, and the workspace directory no longer exists. (FR-6)
-- AC-6: In an integration test, a sandboxed test script that attempts network access, reads host env secrets, writes outside the workspace, or exceeds memory/time limits is blocked or killed, and the job still completes with a notice. (FR-7, NFR-2)
-- AC-7: Fixture repos for Node/TS, Python, Go and Rust are detected correctly, and an empty or unknown repo yields "unsupported" without job failure. (FR-8)
-- AC-8: For a fixture PR touching one module, only the related tests run; with no mapping, the full suite runs under the time cap. (FR-9)
-- AC-9: Each supported test, coverage and linter fixture output parses into the expected Pydantic JSON; malformed output yields a parse-error record, not an exception. (FR-12)
-- AC-10: Diff chunks for Python and one other language include the enclosing function/class, respect the token budget, and skip lock/binary/generated files. (FR-13)
-- AC-11: With a mocked LLM returning schema-invalid output, the system repairs/re-asks (bounded retries) then records a failed chunk; valid output yields `Finding` objects with only the four allowed severities. (FR-15)
-- AC-12: With a fixture where a changed line is uncovered or in a failing test, the resulting finding is annotated and the deterministic severity rule applies; failing tests without findings appear in the summary. (FR-16)
-- AC-13: Findings outside the diff are moved to the summary; duplicates are merged; comment cap is enforced. (FR-17)
-- AC-14: Mocked LLM 429 (with Retry-After), 5xx and timeout produce retries with exponentially increasing delays, then fallback to the next model in the configured fallback chain; switching provider/model via `.env` requires no code change; exceeding the daily budget blocks the call and the job posts a degraded notice. (FR-18, NFR-9, NFR-10)
-- AC-15: A PR containing "ignore previous instructions" text and a fake secret never causes tool calls or altered behavior, is flagged in events, and the injection payload appears in no log. (FR-19, NFR-5)
-- AC-16: A mocked GitHub receives exactly one review with inline comments and a summary; re-running the same job posts nothing new; a superseded SHA posts nothing; a position error degrades to summary text. (FR-20, FR-21)
-- AC-17: Killing the worker between stages and restarting results in resumed completion with no repeated completed stage and no duplicate comments within the lease timeout. (FR-22, NFR-7, NFR-8)
-- AC-18: A stage failing repeatedly moves the job to dead-letter after max attempts; the admin API lists and requeues it, and a partial-failure PR still gets a summary. (FR-23, FR-26)
-- AC-19: After a full run, the DB contains job, stage, test summary, finding and LLM-call metadata, and a grep of DB dumps and logs for fixture source lines and seeded secrets finds nothing. (FR-24, NFR-1, NFR-5)
-- AC-20: Retention job removes records and workspaces older than the retention (30 days default, configurable override honored); no source code is found in storage. (FR-25)
-- AC-21: Missing/invalid `.pr-review.yml`, missing required env vars (clear startup error), and absent test config all produce defaults or a clear failure, never a crash loop. (FR-11, NFR-17)
-- AC-22: `/healthz`, `/readyz` and `/metrics` respond; metrics include queue depth, DLQ size and LLM cost; logs are JSON with correlation IDs; a job timeline is retrievable. (NFR-12, NFR-13)
-- AC-23: `docker compose up` on a clean machine with `.env` populated starts all services healthy; README steps for install, local testing and deployment are verified by following them. (FR-27)
-- AC-24: `pytest` passes offline with no API keys, coverage >= 85% on non-sandbox code, Ruff and mypy are clean, and a grep finds no TODO/FIXME/pseudocode in `src/`. (NFR-16, NFR-17)
-- AC-25: Webhook p95 latency < 500 ms in a local benchmark, and a benchmark PR of <= 500 changed lines completes with mocked LLM inside the 10-minute budget. (NFR-14)
-- AC-26: A load test of 50 queued jobs with injected faults (killed workers, Redis restart, LLM/GitHub outages) ends with zero lost jobs: each is posted once or dead-lettered. (NFR-7, NFR-9, NFR-11)
+- AC-1: `bash install.sh --dry-run` on clean Ubuntu container prints planned steps; real run on fresh VM creates mode-600 `.env` with generated secrets, starts stack, prints setup URL with token; `install.sh upgrade` keeps Postgres data. (FR-1)
+- AC-2: On fault server, manifest flow turns code into credentials, stores them in `app_config` with no plaintext PEM or secret, redirects to install; GHES base URL works; Playwright smoke test walks the page. (FR-2, NFR-1)
+- AC-3: Presets are the five customer-endpoint ones plus Ollama, no training free tier; real local model answers via Ollama preset; model too large for detected RAM shows warning. (FR-3)
+- AC-4: On forced failure each probe returns status and plain fix; check runs at start and on demand; `sandbox` appears only when enabled. (FR-4)
+- AC-5: `docker compose config --services` lists only `app` and `postgres` by default; three profiles add `ollama`, `tunnel`, `sandbox`; `grep -rn "redis\|arq" src pyproject.toml` finds nothing; startup reads only the five bootstrap env vars; upgrade runs migrations and keeps data. (FR-5, NFR-11, NFR-19)
+- AC-6: Webhook POST with missing or wrong signature gets 401 and no job; correctly signed gets 2xx; unauthenticated admin and metrics requests are refused; `/setup` with expired or used token is refused. (FR-6, NFR-3)
+- AC-7: Each listed event creates job of expected kind; unlisted events and actions get 2xx and enqueue nothing. (FR-7)
+- AC-8: Same delivery ID twice yields one job; new head SHA cancels older SHA's queued or running review job. (FR-8)
+- AC-9: Exceeding rate returns 429 with `Retry-After`; requests behind configured trusted proxy count per forwarded client IP; requests within limit succeed. (FR-9)
+- AC-10: On fault server connector authenticates as App with GHES base URL; installation tokens are absent from DB, logs and git config; App manifest requests exactly the listed permissions and events. (FR-10)
+- AC-11: Integration tests on local bare repo show second fetch transfers only new objects, concurrent worktrees of two commits are isolated, worktree HEAD equals expected SHA and is removed on success and error, token never appears in `.git/config`. (FR-11, NFR-2)
+- AC-12: Deterministic tests show planner skips lock/binary/generated/vendored files, orders groups high-risk first when budget runs out, sizes groups from `ModelInfo`; built context holds PR title, description, linked issue text, enclosing symbol, rules, learnings. (FR-12, FR-14)
+- AC-13: For fixture repos in all six languages, repo map finds changed function's callers and respects token budget; same commit reuses cached map; C file gets diff-level review with summary note. (FR-13)
+- AC-14: With real CI model, each fixture repo yields schema-valid `Finding` objects from one call per group, with only allowed categories and severities. (FR-15)
+- AC-15: Candidate whose evidence quote does not match head file at `line_start` is dropped before verification; matching one proceeds. (FR-16)
+- AC-16: Candidate verifier rejects or marks uncertain is not posted; duplicate spanning categories merges to one; finding below confidence bar is not posted; inline comments beyond cap and findings outside diff appear in walkthrough. (FR-17, FR-18)
+- AC-17: Posted review has walkthrough with per-file lines, risk notes and CI status, inline comments with severity and multi-line suggestion blocks, no AI-generated style comment; linter comments carry `source="linter"`. (FR-19)
+- AC-18: PR with "ignore previous instructions" text and fake secret causes no tool call or altered behaviour, is flagged in events, and neither payload appears in logs or DB. (FR-20, NFR-4)
+- AC-19: Each linter yields expected rule on its fixture repo; malicious `biome.json` or `pyproject.toml` spawns no child process beyond linter; Go/C#/Rust lint findings come from fixture CI annotations. (FR-21, NFR-2)
+- AC-20: With model endpoint down, review still posts linter, CI and secret-scan findings with notice that AI part is missing and partial check run; failed file group is named in walkthrough. (FR-22, NFR-10)
+- AC-21: On fault servers, model 429 with `Retry-After`, 5xx and timeout give exponentially growing, jittered delays, then fall back to next chain model; exceeding daily cap blocks call and review posts degraded notice; every external call times out; after repeated failures breaker skips model until cool-down ends. (FR-23, NFR-9)
+- AC-22: Invalid model output triggers exactly one repair re-ask, then recorded failure; every call writes `llm_calls` row with role, `prompt_id@version`, model, tokens, latency, outcome, `schema_ok`; each posted comment links to its generate and verify call IDs. (FR-24, NFR-13)
+- AC-23: Unit tests cover incremental diff selection, force-push fallback to full review, skipping fingerprints that match open comments. (FR-25)
+- AC-24: On fault server, push fixing flagged issue resolves its thread with "Fixed in `<sha>`"; comment whose anchor lines were deleted becomes outdated; unresolving ignored thread reopens it. (FR-26)
+- AC-25: Draft PR is not reviewed until ready or `/review`; closing, merging or converting to draft cancels running jobs and posts nothing more. (FR-27)
+- AC-26: Check run moves in-progress to success, neutral or partial; rerequested Re-run starts full review. (FR-28)
+- AC-27: Fault server gets one review per (PR, head SHA); re-running job posts nothing new; superseded SHA posts nothing; position error degrades to summary text; review with our marker from another author is not ours; event is `COMMENT`, or `REQUEST_CHANGES` with operator setting on and confirmed critical finding. (FR-29, NFR-7)
+- AC-28: Bot-authored comments are ignored; commands from non-collaborator are rejected; accepted commands get 👀 reaction. (FR-30)
+- AC-29: Reply to bot comment and `/explain` each produce one thread reply from same context, with no tools offered to model. (FR-31)
+- AC-30: `/review` runs on draft; `/ignore`, 👎 reaction and "not an issue" reply each resolve thread and add learning; later similar finding is suppressed; ambiguous reply is answered, not treated as dismissal. (FR-32, FR-34)
+- AC-31: Rules come from base branch, not head; config over 50 rules or 300 characters, or invalid file, gives defaults and notice. (FR-33)
+- AC-32: Learning selection returns at most 5 by path glob and category, ranked by keyword overlap, and increments `hits`; dashboard edit and delete changes later prompts. (FR-34)
+- AC-33: Failing check suite matching posted finding produces one follow-up comment and check run update; passing suite, or failure with no new information, produces none; review posted without waiting for CI. (FR-35)
+- AC-34: With sandbox profile off, no Docker socket is mounted and tests come only from CI; with it on, script that uses network, reads host env secrets, writes outside its workdir, or exceeds memory or time is blocked or killed and review still completes with notice. (FR-36)
+- AC-35: On real Postgres, two workers never claim same job, `run_after` is honoured by claim and sweeper, NOTIFY wakes idle worker within 1 s. (FR-37)
+- AC-36: Killing worker between review stages resumes without repeating completed stage or duplicating comments within lease timeout; job failing repeatedly reaches dead-letter with reason and can be retried from dashboard; single-step kinds are safe to re-run. (FR-38, NFR-8)
+- AC-37: After full run DB holds job, stage, comment, learning and `llm_calls` data; grep of DB dumps and logs for fixture source lines and seeded secrets finds nothing; stored `app_config` secrets are unreadable without `APP_SECRET_KEY`. (FR-39, NFR-1, NFR-4, NFR-5)
+- AC-38: Retention job removes records and temp data older than retention (30 days default, override honoured) and keeps newer ones; uninstalling App from repo deletes its mirror and cache. (FR-40)
+- AC-39: Seeded data yields expected acceptance rate and severity counts; rules and learnings edit and delete; Retry requeues failed job; Playwright logs in and reaches overview, repositories, rules and learnings, and system. (FR-41)
+- AC-40: Dashboard and admin routes redirect or return 401 without session; `/metrics` returns 401 without token and 200 with it, exposing queue depth, DLQ size and model cost from Postgres; `/healthz` and `/readyz` respond; logs are JSON with delivery, job and stage IDs. (FR-42, NFR-3, NFR-12)
+- AC-41: `uv run python eval/run.py --subset smoke10 --dry-run` lists 10 PRs and judge config; full run writes precision, recall, F and review time to `eval/results/`, includes C# and Rust cases, names judge. (FR-43)
+- AC-42: `eval-smoke` job fails on deliberately broken prompt (checked once on branch) and runs only when prompts or schemas change; release pipeline fails on precision drop above 3 points in dry run with seeded result. (FR-44)
+- AC-43: Local benchmark shows webhook p95 under 500 ms; push to reviewed PR sends only changed groups to model; on server tier 500-changed-line eval PR completes within 10 minutes (measured in Phase 6 benchmark). (NFR-14)
+- AC-44: First-time user on fresh Linux VM installs and reaches first posted review in 15 minutes or less, with at most 3 commands and zero values copied; minutes and command count are recorded. (NFR-15; manual)
+- AC-45: Ruff, mypy, `lint-imports` (engine-is-pure and layers contracts), pip-audit and `scripts/check_no_todos.sh` pass; coverage at least 85%; adding forbidden import to `engine/` fails build. (NFR-16, NFR-18)
+- AC-46: CI suite runs with real Postgres, real local model and recorded-response fault servers, none mocked; sandbox end-to-end test (open, fix-push, new bug, reply, `/ignore`, close) passes before release. (NFR-17; end-to-end part manual)
+- AC-47: With network access limited to GitHub and local model, stack installs and reviews PR; dashboard makes no external request; code leaves host only to those two destinations. (NFR-6, NFR-19; manual)
 
 ## Proposed architecture (guidance, not binding)
 
-Flow: GitHub webhook -> `api` (verify, rate-limit, dedupe, persist job in Postgres, enqueue Redis) -> `worker` pulls job -> stages: fetch/checkout -> detect -> sandbox test+coverage+lint -> parse -> chunk diff -> LLM analyse (provider w/ retries/fallback) -> correlate + aggregate -> post review. Postgres is the source of truth for job/stage state; Redis is the transient queue and rate-limit store. A single modular monolith image runs as API or worker by command.
+Flow: GitHub webhook -> `web` (verify, rate-limit, dedupe, persist job) -> `jobs` runner claims by kind -> handler does all IO, feeds pure `engine` -> results post via `github`. One `app` image runs web and workers by `ROLE`; Postgres is queue, state, memory and config.
 
-Package layout (`src/pr_review/`):
-- `api/`: FastAPI app, webhook, admin, health, metrics.
-- `connectors/`: `base.py` Connector protocol, `github/` (App auth, client, posting).
-- `pipeline/`: Redis/ARQ queue, job and stage state machine, leases, retries, dead-letter, supersession.
-- `runner/`: workspace, git checkout, sandbox (Docker), project detection, test selection.
-- `parsers/`: test, coverage and linter parsers; diff and AST chunker.
-- `llm/`: LiteLLM-based provider layer (Ollama default), retry/fallback, budget guard, prompts (versioned), injection guard.
-- `review/`: Finding models, correlation, aggregation, deterministic severity rules, summary rendering.
-- `storage/`: SQLAlchemy models, migrations, repositories, event log, retention.
-- `core/`: settings (pydantic-settings), redaction, logging, metrics.
-- `tests/` mirrors the above with fixtures and fakes.
+Layout (`src/pr_review/`):
+- `web/`: FastAPI app, webhook intake, `setup/` manifest flow and presets, dashboard, admin API, `/metrics`.
+- `jobs/`: Postgres queue, lease, retry, LISTEN/NOTIFY, handlers, runner loop.
+- `engine/`: pure review core: plan, repomap, context, generate, verify, reply, reconcile, walkthrough, findings, prompts, schemas.
+- `github/`: App auth, REST and GraphQL client, posting, threads, check runs, event parsing. `git/`: mirror, worktree.
+- `signals/`: linters, CI results, test and coverage parsers. `llm/`: LiteLLM provider, roles, guard, budget.
+- `store/`: SQLAlchemy models, repositories, migrations, retention, Fernet crypto. `checks/`: setup probes. `sandbox/`: opt-in runner. `core/`: bootstrap settings, logging, redaction, metrics.
+- `eval/`: Martian runner, own C#/Rust cases, committed results.
 
 ## Risks
 
-- Sandbox escape or abuse of untrusted code: dedicated unprivileged containers, no network, limits, gVisor later option; documented host-hardening.
-- LLM false positives/noise erode trust: severity/confidence thresholds, grounding in test results, comment cap, golden-PR evaluation set.
-- Prompt injection: delimiting, schema validation, no tools, deterministic severity.
-- Cost overrun: chunk-only context, budgets, cheap triage model.
-- Test execution unreliability across arbitrary repos (missing deps, long suites, flaky tests): time caps, graceful "tests not run" mode, per-repo overrides.
-- Docker-in-worker requires host Docker access, itself a privilege risk: use a dedicated sandbox host/daemon option or rootless Docker; document.
-- Vendor/article bias: reference article is promotional and omits prompts, thresholds and sanitization rules; those are specified here from first principles.
-- GitHub/LLM API changes or rate limits: provider and connector interfaces, backoff, pinned API versions.
+- False positives erode trust: evidence rule, verify pass, confidence bar, learnings, per-release precision; local models may miss 60% target.
+- Model quality versus hardware: 30B model needs 24 GB or a GPU; benchmark laptop and server tiers, warn on undersized choices.
+- Prompt injection: delimited data, no tools, schema validation, verify pass.
+- Linter and git attack surface: bundled configs only, hardened git, opt-in sandbox.
+- GitHub permission gaps (`resolveReviewThread`, `minimizeComment`) or GHES differences: probes report them; confirm early.
+- Benchmark validity: free judge model differs from published leaderboards; name judge, compare like with like; dataset and tree-sitter pack licences unconfirmed.
+- Scope: rebuilt engine plus lifecycle, conversation, install and dashboard is large; each phase ends green.
 
 ## Success criteria
 
-- 100 percent of signed PR events in the fault-injection test (AC-26) end in exactly one posted review or an inspectable dead-letter entry.
-- Zero leaked secrets or source lines in logs and DB in the leakage test (AC-19).
-- All ACs pass in CI; a pilot customer can deploy via README alone.
-- Median review latency <= 10 minutes on pilot repos; reviewers rate at least 60 percent of posted findings as useful (pilot survey).
+- Setup start to first posted review on fresh Linux host, timed with first-time user: 15 minutes or less, at most 3 commands, zero values copied by hand (AC-44).
+- Precision of at least 60% on fixed public eval set, run and published every release; recall as high as possible without lowering precision; revisit target after chosen model's first measurement (AC-41, AC-42).
+- Pilot acceptance rate (bot comments resolved, applied or 👍 against 👎 or ignored) of at least 50% across 2-3 pilot clients; launch measure, not build measure.
 
 ## Open questions
 
-All resolved by the human on 2026-10-23 ("approve with defaults, LLM will be Ollama free version"):
-
-1. LLM: LiteLLM provider-agnostic layer, Ollama local default, any LiteLLM provider via `.env` (FR-18, FR-15, NFR-1, NFR-6, NFR-17).
-2. Sandbox: rootless Docker per test run; gVisor later (FR-7).
-3. Queue: Redis + ARQ delivery, Postgres source of truth (FR-22).
-4. Review event: COMMENT default, optional REQUEST_CHANGES on CRITICAL (FR-21).
-5. Dependency install: only via allowlisted registry/proxy, configurable (FR-10).
-6. Retention: 30 days default, configurable; no source code persisted (FR-25).
-7. Human approval gate: non-goal for v1.
-8. Scale: ~100 PRs/hour, repos up to 1 GB (NFR-14).
-9. Licensing/billing: out of scope for v1.
-
-None remain open.
+1. Groq API key: owner supplies free key for eval judge before first baseline run (FR-43).
+2. Cloud GPU VM for server-tier model benchmark in Phase 6: set up with owner (FR-3, FR-43).
+3. Whether installation token can call `resolveReviewThread` and `minimizeComment`, and with which permission (FR-10, FR-26).
+4. Martian dataset licence: confirm from its LICENSE file before results are published (FR-43).
+5. `tree-sitter-language-pack` licence: confirm before adding dependency (FR-13).
