@@ -1,0 +1,30 @@
+# Offline eval config (FR-43). Dataset: https://github.com/withmartian/code-review-benchmark (MIT).
+# Fetch it once with:  uv run python eval/run.py --fetch
+
+bot_login = "pr-review-agent[bot]"
+cases = "cases"  # our own C#/Rust cases, same JSON format, relative to this file
+
+[dataset]
+path = "~/.cache/pr-review-eval/martian"
+repo = "https://github.com/withmartian/code-review-benchmark"
+commit = "74de5aed39912665aa93dd4921141e5af1d6b4ca"
+
+[judge]
+provider = "groq"
+model = "gpt-oss-120b"
+api_key_env = "GROQ_API_KEY"  # the NAME of the env var only, never the key
+
+[subsets]
+# 10 PRs: 2 per source repo, spanning Low/Medium/High/Critical goldens.
+smoke10 = [
+  "calcom/cal.com#14740",
+  "calcom/cal.com#8330",
+  "ai-code-review-evaluation/discourse-graphite#4",
+  "ai-code-review-evaluation/discourse-graphite#6",
+  "grafana/grafana#94942",
+  "grafana/grafana#107534",
+  "keycloak/keycloak#32918",
+  "keycloak/keycloak#36882",
+  "getsentry/sentry#80528",
+  "getsentry/sentry#95633",
+]
