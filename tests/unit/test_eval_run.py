@@ -4,7 +4,10 @@ import json
 import os
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
+
+import pytest
 
 RUN = Path(__file__).resolve().parents[2] / "eval" / "run.py"
 REAL_CONFIG = RUN.parent / "config.toml"
@@ -121,6 +124,15 @@ def test_fetch_clones_pinned_commit(tmp_path: Path) -> None:
     assert r.returncode == 0, r.stderr
 
 
+def _real_dataset() -> Path:
+    with REAL_CONFIG.open("rb") as f:
+        return Path(tomllib.load(f)["dataset"]["path"]).expanduser()
+
+
+@pytest.mark.skipif(
+    not (_real_dataset() / "offline" / "golden_comments").is_dir(),
+    reason="Martian dataset not downloaded (uv run python eval/run.py --fetch)",
+)
 def test_real_config_smoke10_is_ten_prs() -> None:
     r = run("--config", str(REAL_CONFIG), "--subset", "smoke10", "--dry-run")
     assert r.returncode == 0, r.stderr
