@@ -33,17 +33,13 @@ def db_checker(factory: "sessionmaker[Session]") -> Checker:
     return lambda: run_in_threadpool(ping)
 
 
-def redis_checker(client: Any) -> Checker:
-    return lambda: client.ping()
-
-
 def get_session_factory(request: Request) -> "sessionmaker[Session] | None":
     return getattr(request.app.state, "session_factory", None)
 
 
 def get_checkers(request: Request) -> dict[str, Checker | None]:
     st = request.app.state
-    return {"db": getattr(st, "db_check", None), "redis": getattr(st, "redis_check", None)}
+    return {"db": getattr(st, "db_check", None)}
 
 
 async def _run(check: Checker | None) -> str:

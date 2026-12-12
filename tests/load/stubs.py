@@ -1,6 +1,6 @@
 """Shared real-service plumbing for the perf (T-45) and load (T-46) tests.
 
-Real: Postgres 16 and Redis 7 containers, a local bare git repository, ARQ worker subprocesses.
+Real: a Postgres 16 container, a local bare git repository, worker subprocesses.
 Local HTTP servers (the existing fault-server pattern, no mocking of our own code):
 - StubLlm: Ollama-protocol server (tests/integration/fault_server.py handler) that answers every
   review prompt with one fixed, schema-valid finding, and can return 500/429/hang for a window.
@@ -79,26 +79,15 @@ def private_key_pem() -> str:
     ).decode()
 
 
-# --- Postgres + Redis containers ---------------------------------------------------------------
+# --- Postgres container ---------------------------------------------------------------------
 
 
 @dataclass
 class Infra:
     db_url: str
-    redis_url: str
     pg_name: str
-    redis_name: str
     engine: Engine
     factory: sessionmaker[Session]
-
-    def restart_redis(self) -> None:
-        """`docker restart` keeps the published port, so the URL stays valid."""
-        assert docker("restart", "-t", "2", self.redis_name).returncode == 0
-        for _ in range(60):
-            if docker("exec", self.redis_name, "redis-cli", "ping").stdout.strip() == "PONG":
-                return
-            time.sleep(0.5)
-        raise AssertionError("redis did not come back after restart")
 
 
 def _run_container(name: str, image: str, port: int, inner: int, *args: str) -> None:
@@ -112,12 +101,11 @@ def infra(tag: str) -> Iterator[Infra]:
     if shutil.which("docker") is None or docker("info").returncode != 0:
         pytest.skip("Docker unavailable")
     suffix = uuid.uuid4().hex[:8]
-    pg_name, redis_name = f"pr-review-{tag}-pg-{suffix}", f"pr-review-{tag}-redis-{suffix}"
-    pg_port, redis_port = free_port(), free_port()
+    pg_name = f"pr-review-{tag}-pg-{suffix}"
+    pg_port = free_port()
     engine: Engine | None = None
     try:
         _run_container(pg_name, "postgres:16-alpine", pg_port, 5432, "-e", "POSTGRES_PASSWORD=pw")
-        _run_container(redis_name, "redis:7.4-alpine", redis_port, 6379)
         db_url = f"postgresql+psycopg://postgres:pw@127.0.0.1:{pg_port}/postgres"
         engine = create_engine(db_url, pool_size=20, max_overflow=20, pool_pre_ping=True)
         for _ in range(60):
@@ -134,13 +122,12 @@ def infra(tag: str) -> Iterator[Infra]:
             cfg.attributes["connection"] = conn
             command.upgrade(cfg, "head")
         yield Infra(
-            db_url, f"redis://127.0.0.1:{redis_port}", pg_name, redis_name, engine,
-            sessionmaker(engine, expire_on_commit=False),
+            db_url, pg_name, engine, sessionmaker(engine, expire_on_commit=False),
         )  # fmt: skip
     finally:
         if engine is not None:
             engine.dispose()
-        docker("rm", "-fv", pg_name, redis_name)
+        docker("rm", "-fv", pg_name)
 
 
 # --- local git origin -------------------------------------------------------------------------
@@ -433,19 +420,15 @@ def make_stack(inf: Infra) -> Stack:
         github_private_key=SecretStr(pem),
         github_webhook_secret=SecretStr(secret),
         database_url=SecretStr(inf.db_url),
-        redis_url=SecretStr(inf.redis_url),
+        role="web",
     )
     return Stack(inf, settings, secret, pem)
 
 
 @contextmanager
 def webhook_client(st: Stack) -> Iterator[TestClient]:
-    os.environ["REDIS_URL"] = st.infra.redis_url  # create_enqueuer reads it when the app starts
-    try:
-        with TestClient(create_app(st.settings, engine=st.infra.engine)) as client:
-            yield client
-    finally:
-        os.environ.pop("REDIS_URL", None)
+    with TestClient(create_app(st.settings, engine=st.infra.engine)) as client:
+        yield client
 
 
 def deliver(
@@ -475,8 +458,8 @@ def deliver(
 
 @dataclass
 class WorkerPool:
-    """N real `arq` worker subprocesses. `ensure()` respawns any that exited (a supervisor's job
-    in production), so SIGKILL and Redis restarts are survivable."""
+    """N real worker subprocesses. `ensure()` respawns any that exited (a supervisor's job
+    in production), so SIGKILL is survivable."""
 
     env: dict[str, str]
     size: int
@@ -489,7 +472,7 @@ class WorkerPool:
         self.spawned += 1
         with (self.logdir / f"worker-{self.spawned}.log").open("wb") as log:
             return subprocess.Popen(
-                [sys.executable, "-m", "arq", "worker_entry.WorkerSettings"],
+                [sys.executable, "worker_entry.py"],
                 env=self.env, stdout=log, stderr=subprocess.STDOUT, cwd=HERE,
                 start_new_session=True,
             )  # fmt: skip
@@ -536,7 +519,6 @@ def worker_env(
     return {
         **base,
         "DATABASE_URL": st.infra.db_url,
-        "REDIS_URL": st.infra.redis_url,
         "GITHUB_APP_ID": str(APP_ID),
         "GITHUB_PRIVATE_KEY": st.pem,
         "GITHUB_WEBHOOK_SECRET": st.secret,

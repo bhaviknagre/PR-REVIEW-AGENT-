@@ -5,7 +5,6 @@ description = "Self-hosted AI pull-request review agent for GitHub"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20.1",
-    "arq>=0.25.0",
     "docker>=7.2.0",
     "fastapi>=0.161.1",
     "httpx>=0.28.1",
@@ -15,7 +14,6 @@ dependencies = [
     "pydantic-settings>=2.16.1",
     "pyjwt[crypto]>=2.15.1",
     "pyyaml>=6.0.3",
-    "redis>=8.1.0",
     "sqlalchemy>=2.1.6",
     "tree-sitter>=0.26.0",
     "tree-sitter-go>=0.25.0",
@@ -30,7 +28,6 @@ pr-review = "pr_review.jobs.cli:main"
 
 [dependency-groups]
 dev = [
-    "fakeredis>=2.40.0",
     "httpx>=0.28.1",
     "import-linter>=2.17",
     "mypy>=1.10",

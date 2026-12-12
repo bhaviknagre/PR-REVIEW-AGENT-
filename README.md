@@ -23,15 +23,15 @@ The LLM layer is [LiteLLM](https://github.com/BerriAI/litellm). The default is a
 
 ## Architecture
 
-One container image runs three roles, selected by the container command (`Dockerfile`, entrypoint `entry`):
+One container image runs web and workers, selected by the `ROLE` environment variable (`Dockerfile`, entrypoint `entry`, which runs `alembic upgrade head` first):
 
-| Role | Command | What it does |
-|---|---|---|
-| `api` | `api` (default) | FastAPI app on port 8000: webhook, health, metrics, admin API |
-| `worker` | `worker` | arq worker: runs the review pipeline and starts sandbox containers through the host Docker daemon |
-| `migrate` | `migrate` | One-shot `alembic upgrade head` |
+| `ROLE` | What it does |
+|---|---|
+| `all` (default) | FastAPI app on port 8000 (webhook, health, metrics, admin API) plus the review workers in one process |
+| `web` | HTTP only |
+| `worker` | Workers only (`python -m pr_review.jobs.runner`): runs the review pipeline |
 
-`docker-compose.yml` adds Postgres 16 and Redis 7 (append-only persistence). Sandbox containers are separate images (`pr-review-sandbox-*`) that the worker launches with no network, no capabilities, a read-only root filesystem and resource caps.
+`docker-compose.yml` defines `app` and `postgres` by default, plus two profiles: `ollama` (a CPU-only Ollama server) and `sandbox` (a `sandbox-worker` service that mounts the Docker socket and starts sandbox containers through the host Docker daemon; set `APP_ROLE=web` so `app` serves HTTP only). Sandbox containers are separate images (`pr-review-sandbox-*`) launched with no network, no capabilities, a read-only root filesystem and resource caps.
 
 ## Install
 
@@ -90,16 +90,15 @@ Copy `.env.example` to `.env`. Variables are read by `src/pr_review/core/setting
 | `GITHUB_PRIVATE_KEY` or `GITHUB_PRIVATE_KEY_PATH` | App private key (exactly one) |
 | `GITHUB_WEBHOOK_SECRET` | Webhook HMAC secret |
 | `DATABASE_URL` | SQLAlchemy URL, e.g. `postgresql+psycopg://user:pass@host:5432/pr_review` |
-| `REDIS_URL` | e.g. `redis://localhost:6379` |
 
 ### Compose-only
 
 | Variable | Description |
 |---|---|
 | `POSTGRES_PASSWORD` | Password for the bundled Postgres; Compose also uses it to build the container `DATABASE_URL` |
-| `DOCKER_GID` | Group id granted to the worker for the Docker socket (default `65534`, which gives no access) |
+| `DOCKER_GID` | Group id granted to `sandbox-worker` for the Docker socket (default `65534`, which gives no access) |
 
-In Compose, `DATABASE_URL` and `REDIS_URL` are overridden to point at the `postgres` and `redis` services; the values in `.env` are for running outside Compose.
+In Compose, `DATABASE_URL` is overridden to point at the `postgres` service; the values in `.env` are for running outside Compose.
 
 ### LLM
 
@@ -190,7 +189,7 @@ uv run mypy src
 uv run pytest -q
 ```
 
-Tests use real services and no mocks: Postgres, Redis, a Docker daemon (tests marked `docker`), a real Ollama server (tests marked `llm`), local HTTP fault-injection servers, and the real GitHub API with a dedicated sandbox App (tests marked `github`). Plan for these before running the full suite:
+Tests use real services and no mocks: Postgres, a Docker daemon (tests marked `docker`), a real Ollama server (tests marked `llm`), local HTTP fault-injection servers, and the real GitHub API with a dedicated sandbox App (tests marked `github`). Plan for these before running the full suite:
 
 - Ollama running locally with `qwen2.5-coder:7b` (review) pulled. CI uses the smaller `qwen2.5-coder:0.5b`, selected with `PR_REVIEW_TEST_LLM_MODEL=ollama/qwen2.5-coder:0.5b`. `PR_REVIEW_TEST_OLLAMA` overrides the Ollama URL (default `http://localhost:11434`).
 - Sandbox images built with `./docker/sandbox/build.sh` for sandbox tests.
@@ -200,12 +199,12 @@ Tests use real services and no mocks: Postgres, Redis, a Docker daemon (tests ma
 
 CI (`.github/workflows/ci.yml`) runs `ruff`, `mypy`, the test suite with `--cov-fail-under=85` against a local Ollama, `pip-audit`, and `scripts/check_no_todos.sh`.
 
-To run the services from source instead of Compose, start Postgres and Redis, set the required variables, then:
+To run the services from source instead of Compose, start Postgres, set the required variables, then:
 
 ```sh
 uv run alembic upgrade head
-uv run uvicorn pr_review.web.app:create_app --factory --port 8000
-uv run arq pr_review.jobs.queue.WorkerSettings
+uv run uvicorn pr_review.web.app:create_app --factory --port 8000  # ROLE=all also runs workers
+ROLE=worker uv run python -m pr_review.jobs.runner  # workers only, optional
 ```
 
 ## Deployment
@@ -216,21 +215,21 @@ uv run arq pr_review.jobs.queue.WorkerSettings
    - Linux: `stat -c %g /var/run/docker.sock`
    - Docker Desktop on macOS: `DOCKER_GID=0`
 4. Build sandbox images: `./docker/sandbox/build.sh`.
-5. Start: `docker compose up -d --build`. Order is enforced: Postgres healthy, then `migrate` completes, then `api` and `worker` start (Redis must also be healthy).
+5. Start: `docker compose up -d --build`. `app` waits for Postgres to be healthy and runs migrations on start. For sandboxed tests add `--profile sandbox` with `APP_ROLE=web` and `mkdir -m 1777 /tmp/pr-review-work` (or set `SANDBOX_WORK_DIR`).
 6. Put a TLS-terminating reverse proxy in front of port 8000 and point the GitHub App webhook at `https://<host>/webhook/github`. Only `/webhook/github` needs to be reachable from GitHub; do not expose `/metrics` or `/admin` publicly.
 7. Verify: `curl -fsS https://<host>/healthz`, then open a test PR in an installed repository.
 
-Endpoints on the api service (port 8000):
+Endpoints on the app service (port 8000):
 
 | Endpoint | Purpose |
 |---|---|
 | `POST /webhook/github` | GitHub webhook receiver |
 | `GET /healthz` | Liveness, returns `{"status":"ok"}`; used by the image `HEALTHCHECK` |
-| `GET /readyz` | Readiness; `503` if the database or Redis check fails |
+| `GET /readyz` | Readiness; `503` if the database check fails |
 | `GET /metrics` | Prometheus metrics |
 | `/admin/*` | Admin API, bearer-token protected |
 
-Compose services have resource limits (api 1 CPU/512 MB, worker 2 CPU/2 GB, Postgres 1 CPU/1 GB, Redis 0.5 CPU/512 MB). Data persists in the `pgdata` and `redisdata` volumes. The worker healthcheck pings the Docker daemon, so an unhealthy worker usually means the socket is not accessible.
+Compose services have resource limits (app 2 CPU/2 GB, sandbox-worker 2 CPU/2 GB, Postgres 1 CPU/1 GB). Data persists in the `pgdata` volume. The `sandbox-worker` healthcheck pings the Docker daemon, so an unhealthy worker usually means the socket is not accessible.
 
 ## Operator CLI and admin API
 
@@ -268,7 +267,7 @@ With `ADMIN_TOKEN` unset these return `503`; a wrong token returns `401`.
 
 ## Host hardening
 
-The worker launches sandboxes through the Docker daemon, so **access to the Docker socket is root-equivalent on the daemon's host**. The socket is mounted only into `worker`, never into `api`. Treat the worker host as a trust boundary:
+The worker launches sandboxes through the Docker daemon, so **access to the Docker socket is root-equivalent on the daemon's host**. The socket is mounted only into `sandbox-worker`, never into `app`. Treat the worker host as a trust boundary:
 
 - **Rootless Docker (recommended).** Run the daemon rootless (`dockerd-rootless-setuptool.sh install`) so a sandbox escape lands in an unprivileged user, not root. Mount the rootless socket (typically `$XDG_RUNTIME_DIR/docker.sock`) in place of `/var/run/docker.sock` in the worker's `volumes` in `docker-compose.yml`, and set `DOCKER_GID` to the socket's group as seen on the host. Docker Desktop is not rootless; the code only reports this, it does not enforce it.
 - **gVisor (`runsc`).** Install gVisor, register the runtime in `/etc/docker/daemon.json` (`"runtimes": {"runsc": {"path": "/usr/local/bin/runsc"}}`), and set `"default-runtime": "runsc"` so sandbox containers run in a user-space kernel. The sandbox does not select a runtime itself, so making `runsc` the daemon default is how it is applied. Combine it with rootless Docker where possible.
@@ -276,7 +275,7 @@ The worker launches sandboxes through the Docker daemon, so **access to the Dock
 - **Sandbox properties already enforced** (`src/pr_review/sandbox/sandbox.py`): non-root user, all capabilities dropped, default seccomp profile, `no-new-privileges`, read-only root filesystem, tmpfs `/tmp`, no network, no swap, process/CPU/memory/ulimit caps, empty environment, wall-clock kill, repo mounted read-only, only allowlisted images. Repository code never runs outside the sandbox.
 - **Dependency install** is the only sandbox step with network access: it runs on a per-run internal Docker network behind an egress proxy that permits only `CONNECT <allowlisted host>:443`, with `pip --only-binary=:all:` by default so no source builds run.
 - **Secrets:** keep `.env` out of version control (it is git-ignored) and with mode `600`; secrets are never passed into sandboxes, prompts, logs or the database.
-- **Network:** expose only the reverse proxy; keep Postgres and Redis off public interfaces (the compose file publishes only port 8000). Restrict `/admin` and `/metrics` at the proxy.
+- **Network:** expose only the reverse proxy; keep Postgres off public interfaces (the compose file publishes only port 8000). Restrict `/admin` and `/metrics` at the proxy.
 - **Data:** job data is purged after `RETENTION_DAYS`.
 
 ## Network egress and telemetry
@@ -296,7 +295,7 @@ With the default local Ollama, repository code is sent to no third party. **No t
 - GitHub retry loops are not yet consolidated: `client.py`, `auth.py` and `posting.py` each carry their own.
 - Findings carry their source as a summary prefix rather than as a dedicated field.
 - Suggestion blocks are single-line only.
-- The webhook rate limiter fails open when Redis is down. This is deliberate: GitHub redelivery and the signature check still apply.
+- The webhook rate limiter is in-process, so limits are per instance and reset on restart; the signature check still applies.
 
 ## Troubleshooting
 
@@ -316,4 +315,4 @@ With the default local Ollama, repository code is sent to no third party. **No t
 
 **Sandbox image not found or not allowed.** Run `./docker/sandbox/build.sh`; image tags must match the allowlist exactly (`pr-review-sandbox-python:3.12`, `-node:20`, `-go:1.22`, `-rust:1.83`).
 
-**Tests fail locally.** Real services are required: Docker daemon, Postgres, Redis and Ollama with the expected models (`qwen2.5-coder:7b` locally, `:0.5b` in CI via `PR_REVIEW_TEST_LLM_MODEL`). Deselect groups with `-m "not docker"`, `-m "not llm"` or `-m "not github"`.
+**Tests fail locally.** Real services are required: Docker daemon, Postgres and Ollama with the expected models (`qwen2.5-coder:7b` locally, `:0.5b` in CI via `PR_REVIEW_TEST_LLM_MODEL`). Deselect groups with `-m "not docker"`, `-m "not llm"` or `-m "not github"`.

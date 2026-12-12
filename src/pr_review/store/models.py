@@ -25,6 +25,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -80,6 +81,11 @@ class Job(_Created, Base):
         Timestamp, server_default=func.now(), onupdate=func.now()
     )
     finished_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    # review | reply | feedback | reconcile | ci_followup | cancel
+    kind: Mapped[str] = mapped_column(String(32), default="review", server_default="review")
+    payload: Mapped[dict[str, Any]] = mapped_column(Json, default=dict, server_default=text("'{}'"))
+    dedupe_key: Mapped[str | None] = mapped_column(String(255), unique=True)
+    run_after: Mapped[datetime | None] = mapped_column(Timestamp)
 
 
 class DeliveryKey(_Created, Base):

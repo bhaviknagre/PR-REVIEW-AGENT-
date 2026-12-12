@@ -40,7 +40,6 @@ class Harness:
             github_private_key="pk",  # type: ignore[arg-type]
             github_webhook_secret=SECRET,  # type: ignore[arg-type]
             database_url="postgresql://u:p@h/db",  # type: ignore[arg-type]
-            redis_url="redis://h/0",  # type: ignore[arg-type]
         )
         app = create_app(settings)
         app.state.session_factory = self.factory

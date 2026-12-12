@@ -1,10 +1,9 @@
-"""T-46 fault injection (NFR-7, NFR-9, NFR-11, AC-26): 50 queued jobs, three real `arq` worker
-subprocesses, real Postgres and Redis containers, and faults injected while jobs are in flight:
+"""T-46 fault injection (NFR-7, NFR-9, NFR-11, AC-26): 50 queued jobs, three real worker
+subprocesses, a real Postgres container, and faults injected while jobs are in flight:
 
 1. SIGKILL of two workers mid-stage (respawned at once, like a process supervisor would);
-2. `docker restart` of the Redis container;
-3. LLM outage window: 500, then 429, then connections held past the call (stub LLM server);
-4. GitHub outage window: every request answered 502, plus three review creations that are
+2. LLM outage window: 500, then 429, then connections held past the call (stub LLM server);
+3. GitHub outage window: every request answered 502, plus three review creations that are
    committed and then answered 502 (response lost), the nastiest case for exactly-once posting.
 
 Faults fire on progress (terminal job count) so they land mid-run whatever the machine's speed.
@@ -73,7 +72,7 @@ def counts(factory: sessionmaker[Session]) -> Counter[str]:
         return Counter(s.scalars(select(Job.status)))
 
 
-def test_fifty_jobs_survive_kills_redis_restart_and_llm_github_outages() -> None:
+def test_fifty_jobs_survive_kills_and_llm_github_outages() -> None:
     t_start = time.monotonic()
     ids = all_ids()
     with (
@@ -121,7 +120,6 @@ def _chaos(inf: Infra, pool: WorkerPool, gh: StubGitHub, llm: StubLlm) -> None:
     """Drive the workload to completion while firing each fault once, on progress."""
     t0 = time.monotonic()
     fired: set[str] = set()
-    redis_restarts = 0
 
     def fire(name: str, done: int, running: int, at_done: int, min_running: int = 0) -> bool:
         return name not in fired and done >= at_done and running >= min_running
@@ -137,10 +135,6 @@ def _chaos(inf: Infra, pool: WorkerPool, gh: StubGitHub, llm: StubLlm) -> None:
             pool.sigkill(0)  # jobs of this worker are mid-stage; their leases must expire
             pool.sigkill(1)
             fired.add("kill-1")
-        elif fire("redis", done, running, 8):
-            inf.restart_redis()
-            redis_restarts += 1
-            fired.add("redis")
         elif fire("llm", done, running, 14):
             llm.window(("500", 8.0), ("429", 6.0), ("hang", 6.0))
             fired.add("llm")
@@ -152,7 +146,6 @@ def _chaos(inf: Infra, pool: WorkerPool, gh: StubGitHub, llm: StubLlm) -> None:
             fired.add("github")
         time.sleep(0.5)
     # not finished: fall through, the end-state assertions name what is stuck
-    assert redis_restarts <= 1
 
 
 def _assert_end_state(

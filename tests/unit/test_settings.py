@@ -7,7 +7,6 @@ REQUIRED = {
     "GITHUB_PRIVATE_KEY": "pk-secret",
     "GITHUB_WEBHOOK_SECRET": "whsec-secret",
     "DATABASE_URL": "postgresql://u:dbpass@h/db",
-    "REDIS_URL": "redis://h:6379/0",
 }
 
 

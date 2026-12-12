@@ -1,23 +1,23 @@
 """Application factory; the startup point where secrets are registered for log redaction.
 
-Startup (lifespan) builds the DB engine, Redis client and job enqueuer and exposes them on
-``app.state``; each can be injected so tests need no real Postgres or Redis.
+Startup (lifespan) builds the DB engine, Postgres job enqueuer
+and, when ROLE=all, the worker loops, and exposes them on
+``app.state``; each can be injected so tests need no real Postgres.
 """
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any
 
 from fastapi import APIRouter, FastAPI
-from redis.asyncio import Redis
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import sessionmaker
 
 from pr_review.core.logging import configure_logging
 from pr_review.core.redaction import register_settings
 from pr_review.core.settings import Settings, get_settings
-from pr_review.jobs.queue import create_enqueuer
+from pr_review.jobs.queue import PgEnqueuer, run_workers
 from pr_review.web import admin, health
 from pr_review.web.ratelimit import RateLimiter
 from pr_review.web.webhook import Enqueuer, router
@@ -37,7 +37,6 @@ def create_app(
     settings: Settings | None = None,
     *,
     engine: Engine | None = None,
-    redis: Redis | None = None,
     enqueuer: Enqueuer | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -47,21 +46,25 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         eng = engine or create_engine(settings.database_url.get_secret_value(), pool_pre_ping=True)
-        r: Any = redis or Redis.from_url(settings.redis_url.get_secret_value())
-        enq = enqueuer or await create_enqueuer()
         factory = sessionmaker(eng, expire_on_commit=False)
+        enq = enqueuer or PgEnqueuer(factory)
+        stop = asyncio.Event()
+        # An injected enqueuer means the caller (a test) owns the queue: no embedded workers.
+        workers = (
+            asyncio.create_task(run_workers(settings, stop))
+            if settings.role == "all" and enqueuer is None
+            else None
+        )
         st = app.state
         st.session_factory, st.enqueuer = factory, enq
-        st.db_check, st.redis_check = health.db_checker(factory), health.redis_checker(r)
-        st.limiter = RateLimiter(r)
+        st.db_check = health.db_checker(factory)
+        st.limiter = RateLimiter(trusted_proxies=settings.trusted_proxies)
         try:
             yield
         finally:
-            pool = None if enqueuer else getattr(enq, "_pool", None)
-            if pool is not None:
-                await pool.aclose()
-            if redis is None:
-                await r.aclose()
+            stop.set()
+            if workers is not None:
+                await workers
             if engine is None:
                 eng.dispose()
 

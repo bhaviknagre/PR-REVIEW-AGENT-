@@ -1,4 +1,4 @@
-"""Job state machine and Postgres leases. Postgres is the source of truth; Redis only delivers ids.
+"""Job state machine and Postgres leases. Postgres is the source of truth.
 
 Every transition is one transaction: the guarded UPDATE of the job row and the appended event
 commit together. Claiming uses ``SELECT ... FOR UPDATE SKIP LOCKED`` on Postgres (SQLAlchemy omits
@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from pr_review.store.events import (
     DecisionV1,
@@ -53,10 +54,21 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def transition(session: Session, job_id: uuid.UUID, src: str, dst: str, reason: str = "") -> None:
-    """Move job src -> dst atomically with its event. Raises if src is stale (lost a race)."""
+def transition(
+    session: Session,
+    job_id: uuid.UUID,
+    src: str,
+    dst: str,
+    reason: str = "",
+    run_after: datetime | None = None,
+) -> None:
+    """Move job src -> dst atomically with its event. Raises if src is stale (lost a race).
+    Going to queued sets ``run_after`` (retry backoff; None clears it): claim and the sweeper
+    leave the job alone until then."""
     check_transition(src, dst)
     values: dict[str, object] = {"status": dst}
+    if dst == QUEUED:
+        values["run_after"] = run_after
     if dst != RUNNING:
         values.update(leased_by=None, lease_expires_at=None)
     if dst in TERMINAL:
@@ -81,27 +93,37 @@ def transition(session: Session, job_id: uuid.UUID, src: str, dst: str, reason: 
     session.commit()
 
 
+def ready(now: datetime) -> ColumnElement[bool]:
+    """Queued and past its ``run_after`` (NULL means ready at once)."""
+    return (Job.status == QUEUED) & or_(Job.run_after.is_(None), Job.run_after <= now)
+
+
 def claim(
     session: Session, job_id: uuid.UUID, owner: str, ttl: timedelta, now: datetime | None = None
 ) -> bool:
-    """Lease the job if it is queued or its lease expired. False means someone else has it."""
+    """Lease the job if it is ready or its lease expired. False means someone else has it."""
     now = now or _now()
     job = session.scalar(
         select(Job)
         .where(
             Job.id == job_id,
-            or_(
-                Job.status == QUEUED,
-                (Job.status == RUNNING) & (Job.lease_expires_at < now),
-            ),
+            or_(ready(now), (Job.status == RUNNING) & (Job.lease_expires_at < now)),
         )
         .with_for_update(skip_locked=True)
     )
     if job is None:
         session.rollback()
         return False
+    lease_job(session, job, owner, ttl, now)
+    return True
+
+
+def lease_job(session: Session, job: Job, owner: str, ttl: timedelta, now: datetime) -> None:
+    """Lease a locked job row to ``owner``, record the event and commit."""
+    job_id = job.id
     reclaimed = job.status == RUNNING
     job.status, job.leased_by, job.lease_expires_at = RUNNING, owner, now + ttl
+    job.run_after = None
     event = (
         DecisionV1(name="lease_reclaimed", reason=f"owner {owner}")
         if reclaimed
@@ -109,7 +131,6 @@ def claim(
     )
     EventRepository(session).append(job_id, event)
     session.commit()
-    return True
 
 
 def heartbeat(

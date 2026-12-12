@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
@@ -14,6 +14,7 @@ class WorkerConfig(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
+    role: Literal["all", "web", "worker"] = "all"  # ROLE: HTTP + workers, HTTP only, workers only
     worker_max_jobs: int = Field(default=4, ge=1)  # concurrent jobs per worker process
     worker_lease_seconds: int = Field(default=300, ge=1)  # lease TTL; NFR-8 recovery window
     job_deadline_seconds: int = Field(default=3600, ge=1)  # from job created_at, then dead-letter
@@ -50,10 +51,12 @@ class Settings(WorkerConfig):
     github_webhook_secret: SecretStr
 
     database_url: SecretStr
-    redis_url: SecretStr
 
     llm_review_model: str = "ollama/qwen2.5-coder:7b"
     llm_fallback_models: list[str] = []
+    trusted_proxies: list[
+        str
+    ] = []  # TRUSTED_PROXIES (JSON list): peers whose X-Forwarded-For is honoured
     llm_api_key: SecretStr | None = None  # not needed for local Ollama
     ollama_api_base: str = "http://localhost:11434"
     llm_job_budget_usd: float = Field(default=1.0, ge=0)
