@@ -493,6 +493,9 @@ def test_crash_after_test_stage_resumes_without_rerunning_stages(
     assert env.loop.run_until_complete(
         lease.recover_expired(env.factory, enqueue, queue.CFG, "sweeper")
     ) == 1 and sent == [job_id]
+    with env.factory() as s:  # skip the retry backoff window
+        s.execute(update(Job).where(Job.id == job_id).values(run_after=None))
+        s.commit()
 
     assert drive(env, job_id) == "succeeded"
     assert attempts(env, job_id) == {

@@ -110,6 +110,26 @@ async def wait_for_work(conn: psycopg.AsyncConnection[Any], timeout_s: float = W
     return False
 
 
+class PgEnqueuer:
+    """Webhook/admin Enqueuer: the job row is already persisted as queued (the queue), so waking
+    the workers is a NOTIFY. Workers also poll, so a lost NOTIFY only delays the job."""
+
+    def __init__(self, factory: sessionmaker[Session]) -> None:
+        self._factory = factory
+
+    async def enqueue(self, job_id: uuid.UUID, defer_by: float | None = None) -> None:
+        with self._factory() as db:
+            db.execute(text("SELECT pg_notify(:c, 'review')"), {"c": NOTIFY_CHANNEL})
+            db.commit()
+
+
+async def run_workers(settings: Any, stop: asyncio.Event) -> None:
+    """Start the worker loops and periodic duties until ``stop`` is set (see jobs.runner)."""
+    from pr_review.jobs.runner import run_workers as run
+
+    await run(settings, stop)
+
+
 class ArqEnqueuer:
     """Implements the webhook's Enqueuer protocol. ARQ _job_id makes re-enqueue idempotent."""
 
@@ -135,29 +155,46 @@ async def run_job(
 ) -> str:
     """Claim and run the remaining stages. Returns the job status or 'skipped' if not claimed.
     Retries re-enqueue via ``enqueue``; without it the stale-queued sweeper picks the job up."""
-    ttl = timedelta(seconds=cfg.worker_lease_seconds)
-    # ponytail: sync DB calls on the event loop; they are short, move to a thread pool if needed.
     with factory() as session:
-        if not state.claim(session, job_id, owner, ttl):
+        if not state.claim(session, job_id, owner, timedelta(seconds=cfg.worker_lease_seconds)):
             log.info("job not claimable, skipping", extra={"job": str(job_id)})
             return "skipped"
-        bind(job_id=str(job_id))
-        lost = asyncio.Event()
+        return await run_leased(
+            factory, session, stages, job_id, owner, cfg, enqueue, clock, on_failure
+        )
 
-        async def beat() -> None:
-            while True:
-                await asyncio.sleep(ttl.total_seconds() / 3)
-                with factory() as s:
-                    if not state.heartbeat(s, job_id, owner, ttl):
-                        lost.set()
-                        return
 
-        beater = asyncio.create_task(beat())
-        try:
-            return await _run_stages(session, stages, job_id, lost, cfg, enqueue, clock, on_failure)
-        finally:
-            beater.cancel()
-            bind(job_id=None, stage=None)
+async def run_leased(
+    factory: sessionmaker[Session],
+    session: Session,
+    stages: dict[str, Stage],
+    job_id: uuid.UUID,
+    owner: str,
+    cfg: WorkerConfig = CFG,
+    enqueue: lease.Enqueue | None = None,
+    clock: Callable[[], datetime] = lease.utcnow,
+    on_failure: OnFailure | None = None,
+) -> str:
+    """Run the remaining stages of a job already leased to ``owner`` (heartbeat while running)."""
+    ttl = timedelta(seconds=cfg.worker_lease_seconds)
+    # ponytail: sync DB calls on the event loop; they are short, move to a thread pool if needed.
+    bind(job_id=str(job_id))
+    lost = asyncio.Event()
+
+    async def beat() -> None:
+        while True:
+            await asyncio.sleep(ttl.total_seconds() / 3)
+            with factory() as s:
+                if not state.heartbeat(s, job_id, owner, ttl):
+                    lost.set()
+                    return
+
+    beater = asyncio.create_task(beat())
+    try:
+        return await _run_stages(session, stages, job_id, lost, cfg, enqueue, clock, on_failure)
+    finally:
+        beater.cancel()
+        bind(job_id=None, stage=None)
 
 
 async def _run_stages(

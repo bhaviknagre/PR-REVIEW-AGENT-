@@ -200,3 +200,41 @@ def test_live_lease_is_not_recovered_and_stale_transition_rejected(
         state.transition(s, jid, state.QUEUED, state.CANCELLED, "stale")
     assert _row(factory, jid) == ("running", "alive")
     assert _n_events(factory, jid) == before
+
+
+def test_web_enqueued_job_is_run_by_worker_loop(
+    engine: Engine, factory: sessionmaker[Session]
+) -> None:  # noqa: F811
+    """Webhook path: persist a job, PgEnqueuer NOTIFYs, a running worker loop completes it."""
+    import psycopg
+
+    from pr_review.jobs import runner
+    from pr_review.jobs.handlers import JobContext
+
+    async def main() -> str:
+        calls: list[str] = []
+
+        def stage(name: str) -> queue.Stage:
+            async def h(jid: uuid.UUID) -> None:
+                calls.append(name)
+
+            return h
+
+        ctx = JobContext(factory, "w1", {n: stage(n) for n in state.STAGES})
+        dsn = engine.url.render_as_string(hide_password=False).replace("+psycopg", "", 1)
+        stop = asyncio.Event()
+        async with await psycopg.AsyncConnection.connect(dsn, autocommit=True) as conn:
+            task = asyncio.create_task(runner.worker_loop(ctx, conn, stop, {"review"}, wait_s=0.5))
+            await asyncio.sleep(0.2)
+            jid = _job(factory)
+            await queue.PgEnqueuer(factory).enqueue(jid)
+            for _ in range(100):
+                if _row(factory, jid)[0] == "succeeded":
+                    break
+                await asyncio.sleep(0.1)
+            stop.set()
+            await task
+        assert calls == list(state.STAGES)
+        return _row(factory, jid)[0]
+
+    assert asyncio.run(main()) == "succeeded"

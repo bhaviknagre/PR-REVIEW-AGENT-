@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
@@ -14,6 +14,7 @@ class WorkerConfig(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
+    role: Literal["all", "web", "worker"] = "all"  # ROLE: HTTP + workers, HTTP only, workers only
     worker_max_jobs: int = Field(default=4, ge=1)  # concurrent jobs per worker process
     worker_lease_seconds: int = Field(default=300, ge=1)  # lease TTL; NFR-8 recovery window
     job_deadline_seconds: int = Field(default=3600, ge=1)  # from job created_at, then dead-letter

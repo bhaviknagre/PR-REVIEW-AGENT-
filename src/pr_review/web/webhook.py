@@ -31,7 +31,7 @@ router = APIRouter(dependencies=[Depends(_limit_ip)])
 
 
 class Enqueuer(Protocol):
-    """Hands a persisted job to the work queue (Redis/ARQ implementation arrives later)."""
+    """Hands a persisted job to the work queue (Postgres NOTIFY; see jobs.queue.PgEnqueuer)."""
 
     async def enqueue(self, job_id: uuid.UUID) -> None: ...
 
