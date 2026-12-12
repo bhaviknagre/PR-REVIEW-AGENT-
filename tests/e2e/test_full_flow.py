@@ -161,9 +161,10 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
             "TEST_TIMEOUT_SECONDS": "240",
         }
         with log_path.open("wb") as log:
+            # cwd has no .env, so Settings cannot pick up the repo's GITHUB_PRIVATE_KEY.
             worker = subprocess.Popen(
                 [sys.executable, "-m", "pr_review.jobs.runner"],
-                env=worker_env, stdout=log, stderr=subprocess.STDOUT, cwd=ROOT,
+                env=worker_env, stdout=log, stderr=subprocess.STDOUT, cwd=log_path.parent,
             )  # fmt: skip
 
         settings = Settings(
