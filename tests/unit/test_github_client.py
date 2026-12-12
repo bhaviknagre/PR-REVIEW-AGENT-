@@ -108,17 +108,6 @@ async def test_diff_accept_header_and_limit() -> None:
     assert "xxx" not in str(e.value)
 
 
-@sync
-async def test_files_pagination_and_limit() -> None:
-    page1 = [{"filename": f"f{i}"} for i in range(100)]
-    c, reqs, _ = make([ok(json=page1), ok(json=[{"filename": "last"}])])
-    assert len(await c.fetch_files(PR)) == 101
-    assert "page=2" in str(reqs[1].url)
-    c, _, _ = make([ok(json=page1)], max_files=50)
-    with pytest.raises(DiffTooLarge):
-        await c.fetch_files(PR)
-
-
 @pytest.mark.parametrize(
     ("status", "exc"), [(401, Unauthorized), (403, Forbidden), (404, NotFound)]
 )

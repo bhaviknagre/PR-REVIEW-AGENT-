@@ -261,7 +261,6 @@ async def test_real_ollama_plan_renders(pipe: Pipeline) -> None:
         pytest.skip(f"Ollama unreachable at {OLLAMA}: {e}")
     s = Settings.model_construct(
         llm_review_model=MODEL,
-        llm_triage_model=MODEL,
         llm_fallback_models=[],
         ollama_api_base=OLLAMA,
     )

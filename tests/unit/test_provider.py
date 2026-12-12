@@ -17,16 +17,13 @@ KEY = "sk-test-SUPERSECRETKEY123456"
 
 
 def make(**kw: object) -> Settings:
-    base: dict[str, object] = dict(
-        llm_review_model="ollama/big", llm_triage_model="ollama/small", llm_fallback_models=["x/y"]
-    )
+    base: dict[str, object] = dict(llm_review_model="ollama/big", llm_fallback_models=["x/y"])
     return Settings.model_construct(**{**base, **kw})
 
 
 def test_role_to_model_mapping_with_fallbacks() -> None:
     p = P.Provider(make())
     assert p.models_for("review") == ["ollama/big", "x/y"]
-    assert p.models_for("triage") == ["ollama/small", "x/y"]
 
 
 def test_key_never_passed_to_ollama_only_to_others() -> None:

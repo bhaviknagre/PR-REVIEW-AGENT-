@@ -541,7 +541,6 @@ def worker_env(
         "GITHUB_PRIVATE_KEY": st.pem,
         "GITHUB_WEBHOOK_SECRET": st.secret,
         "LLM_REVIEW_MODEL": LLM_MODEL,
-        "LLM_TRIAGE_MODEL": LLM_MODEL,
         "OLLAMA_API_BASE": llm.url,
         "WORKSPACE_ROOT": str(workspaces),
         "STUB_GITHUB_API": gh.url,

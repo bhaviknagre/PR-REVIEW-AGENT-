@@ -43,9 +43,9 @@ litellm.suppress_debug_info = True
 if hasattr(litellm, "telemetry"):  # removed in newer releases; harmless where it still exists
     litellm.telemetry = False
 
-Role = Literal["review", "triage"]
+Role = Literal["review"]
 TIMEOUT_S = 120.0
-MAX_TOKENS: dict[str, int] = {"review": 4096, "triage": 1024}
+MAX_TOKENS: dict[str, int] = {"review": 4096}
 MAX_RETRIES = 3  # retries per model, so up to 4 attempts
 BACKOFF_BASE_S = 1.0
 BACKOFF_CAP_S = 30.0
@@ -144,8 +144,7 @@ class Provider:
         self._breakers = breakers or BreakerRegistry()
 
     def models_for(self, role: Role) -> list[str]:
-        primary = self._s.llm_review_model if role == "review" else self._s.llm_triage_model
-        return [primary, *self._s.llm_fallback_models]
+        return [self._s.llm_review_model, *self._s.llm_fallback_models]
 
     def _kwargs(self, model: str) -> dict[str, Any]:
         if model.startswith(("ollama/", "ollama_chat/")):

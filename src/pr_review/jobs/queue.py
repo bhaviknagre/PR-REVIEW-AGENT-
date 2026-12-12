@@ -18,6 +18,7 @@ from arq.connections import ArqRedis, RedisSettings, create_pool
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from pr_review.core.logging import bind
 from pr_review.core.metrics import observe_stage, record_job_finished, set_queue_gauges
 from pr_review.core.settings import WorkerConfig
 from pr_review.jobs import lease, retry, state
@@ -70,6 +71,7 @@ async def run_job(
         if not state.claim(session, job_id, owner, ttl):
             log.info("job not claimable, skipping", extra={"job": str(job_id)})
             return "skipped"
+        bind(job_id=str(job_id))
         lost = asyncio.Event()
 
         async def beat() -> None:
@@ -85,6 +87,7 @@ async def run_job(
             return await _run_stages(session, stages, job_id, lost, cfg, enqueue, clock, on_failure)
         finally:
             beater.cancel()
+            bind(job_id=None, stage=None)
 
 
 async def _run_stages(
@@ -109,6 +112,7 @@ async def _run_stages(
             if outcome == state.DEAD_LETTER:
                 await _report_failure(on_failure, job_id, name, lease.DEADLINE_REASON)
             return outcome
+        bind(stage=name)
         started = time.perf_counter()
         attempt = state.start_stage(session, job_id, name)
         try:

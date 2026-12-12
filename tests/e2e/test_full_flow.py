@@ -75,7 +75,6 @@ ROOT = HERE.parents[1]
 _OVERRIDE = os.environ.get("PR_REVIEW_TEST_LLM_MODEL")
 _prefixed = (lambda m: m if "/" in m else f"ollama/{m}") if _OVERRIDE else None
 REVIEW_MODEL = _prefixed(_OVERRIDE) if _prefixed and _OVERRIDE else "ollama/qwen2.5-coder:7b"
-TRIAGE_MODEL = _prefixed(_OVERRIDE) if _prefixed and _OVERRIDE else "ollama/qwen2.5-coder:1.5b"
 _SIZE = re.search(r":(\d+(?:\.\d+)?)b", REVIEW_MODEL)
 MIN_LLM_HITS = 2 if _SIZE and float(_SIZE.group(1)) >= 7 else 0
 LINE_SLACK = 3  # an LLM finding counts when it lands within this many lines of the bug
@@ -159,7 +158,6 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
             "GITHUB_PRIVATE_KEY_PATH": str(key_path),
             "GITHUB_WEBHOOK_SECRET": webhook_secret,
             "LLM_REVIEW_MODEL": REVIEW_MODEL,
-            "LLM_TRIAGE_MODEL": TRIAGE_MODEL,
             "OLLAMA_API_BASE": OLLAMA,
             "WORKSPACE_ROOT": str(workspaces),
             "TEST_TIMEOUT_SECONDS": "240",
@@ -285,9 +283,11 @@ def assert_pipeline_ran(s: Stack, job_id: uuid.UUID) -> None:
         }
         calls = list(session.scalars(select(LlmCall).where(LlmCall.job_id == job_id)))
     assert stages == {(st, "succeeded") for st in state.STAGES}
-    assert calls and any(c.outcome == "ok" for c in calls) and {c.model for c in calls} <= {
-        REVIEW_MODEL, TRIAGE_MODEL,
-    }  # fmt: skip
+    assert (
+        calls
+        and any(c.outcome == "ok" for c in calls)
+        and {c.model for c in calls} <= {REVIEW_MODEL}
+    )
 
 
 def assert_redelivery_is_idempotent(s: Stack, pr: Pr, job_id: uuid.UUID, review_id: int) -> None:

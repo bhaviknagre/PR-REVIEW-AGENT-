@@ -1,0 +1,60 @@
+[importlinter]
+root_package = pr_review
+include_external_packages = True
+
+[importlinter:contract:engine-is-pure]
+name = engine-is-pure
+type = forbidden
+source_modules = pr_review.engine
+forbidden_modules =
+    pr_review.web
+    pr_review.jobs
+    pr_review.github
+    pr_review.store
+    pr_review.git
+    sqlalchemy
+    httpx
+ignore_imports =
+    # M14 engine rebuild
+    pr_review.engine.context -> pr_review.git.workspace
+    pr_review.engine.aggregate -> pr_review.llm.guard
+    pr_review.engine.analyze -> pr_review.llm.guard
+    pr_review.engine.analyze -> pr_review.store.events
+
+[importlinter:contract:layers]
+name = layers
+type = layers
+layers =
+    pr_review.web | pr_review.jobs
+    pr_review.github | pr_review.git | pr_review.signals | pr_review.store | pr_review.sandbox
+    pr_review.engine | pr_review.llm
+    pr_review.core
+ignore_imports =
+    # M14 engine rebuild
+    pr_review.engine.context -> pr_review.git.workspace
+    pr_review.engine.aggregate -> pr_review.llm.guard
+    pr_review.engine.analyze -> pr_review.llm.guard
+    pr_review.engine.analyze -> pr_review.store.events
+    pr_review.engine.summary -> pr_review.signals.tests
+    pr_review.engine.summary -> pr_review.signals.coverage
+    pr_review.engine.correlate -> pr_review.signals.coverage
+    pr_review.engine.correlate -> pr_review.signals.tests
+    pr_review.engine.diff -> pr_review.signals.tests
+    pr_review.engine.static_checks -> pr_review.signals.lint
+    pr_review.llm.guard -> pr_review.store.events
+    pr_review.llm.budget -> pr_review.store.models
+    pr_review.llm.guard -> pr_review.engine.chunker
+    pr_review.llm.guard -> pr_review.engine.models
+    pr_review.llm.provider -> pr_review.jobs.retry
+    # M12 jobs rebuild
+    pr_review.web.app -> pr_review.jobs.queue
+    pr_review.web.admin -> pr_review.jobs.state
+    pr_review.web.webhook -> pr_review.jobs.supersede
+    pr_review.jobs.cli -> pr_review.web.admin
+    # M13 mirrors and worktrees
+    pr_review.sandbox.sandbox -> pr_review.git.workspace
+    pr_review.sandbox.select -> pr_review.signals.coverage
+    pr_review.sandbox.select -> pr_review.signals.tests
+    pr_review.sandbox.install -> pr_review.git.workspace
+    pr_review.git.workspace -> pr_review.github.base
+    pr_review.store.retention -> pr_review.git.workspace

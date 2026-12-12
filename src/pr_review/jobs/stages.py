@@ -273,12 +273,16 @@ class Pipeline:
         self.factory = factory
         self.provider = provider
         self.http = http
-        self.auth = GitHubAppAuth(settings.github_app_id, settings.github_private_key, http)
+        self.auth = GitHubAppAuth(
+            settings.github_app_id,
+            settings.github_private_key,
+            http,
+            permissions={"contents": "read", "pull_requests": "write"},
+        )
         self.github = GitHubClient(
             self.auth,
             http,
             max_diff_bytes=settings.github_max_diff_bytes,
-            max_files=settings.github_max_files,
         )
         root = Path(settings.workspace_root) if settings.workspace_root else None
         if root is not None:

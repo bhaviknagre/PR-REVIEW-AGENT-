@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 from datetime import UTC, datetime
 
@@ -81,14 +82,16 @@ def test_jwt_claims_and_signature() -> None:
 
 def test_cache_refresh_and_request_shape() -> None:
     env = Env()
-    auth = env.auth(permissions={"contents": "read"})
+    auth = env.auth(permissions={"contents": "read", "pull_requests": "write"})
 
     async def run() -> None:
         a = await auth.token(1)
         assert await auth.token(1) is a
         assert len(env.calls) == 1
         assert env.calls[0].url.path == "/app/installations/1/access_tokens"
-        assert b'"contents"' in env.calls[0].content
+        assert json.loads(env.calls[0].content) == {
+            "permissions": {"contents": "read", "pull_requests": "write"}
+        }
         env.now += 3600 - 299  # inside refresh margin
         b = await auth.token(1)
         assert b.reveal() != a.reveal() and len(env.calls) == 2

@@ -206,7 +206,6 @@ def env(
         database_url=SecretStr("postgresql://unused"),
         redis_url=SecretStr("redis://unused"),
         llm_review_model=MODEL,
-        llm_triage_model=MODEL,
         ollama_api_base=OLLAMA,
         workspace_root=str(workspaces),
         test_timeout_seconds=240.0,

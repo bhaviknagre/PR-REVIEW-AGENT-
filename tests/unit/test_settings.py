@@ -22,7 +22,6 @@ def _clean(monkeypatch: pytest.MonkeyPatch) -> None:
         "SANDBOX_MAX_REPO_BYTES",
         "RETENTION_HOUR_UTC",
         "GITHUB_MAX_DIFF_BYTES",
-        "GITHUB_MAX_FILES",
     ]:
         monkeypatch.delenv(k, raising=False)
     get_settings.cache_clear()
@@ -42,7 +41,6 @@ def test_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
         30,
     )
     assert s.llm_review_model == "ollama/qwen2.5-coder:7b"
-    assert s.llm_triage_model == "ollama/qwen2.5-coder:1.5b"
     assert s.github_webhook_secret.get_secret_value() == "whsec-secret"
 
 
@@ -110,9 +108,8 @@ def test_llm_model_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     for k, v in REQUIRED.items():
         monkeypatch.setenv(k, v)
     monkeypatch.setenv("LLM_REVIEW_MODEL", "ollama/a")
-    monkeypatch.setenv("LLM_TRIAGE_MODEL", "ollama/b")
     s = Settings()
-    assert (s.llm_review_model, s.llm_triage_model) == ("ollama/a", "ollama/b")
+    assert s.llm_review_model == "ollama/a"
 
 
 def test_pipeline_limits_defaults_and_validation(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -169,14 +166,13 @@ def test_github_limits_default_and_env(monkeypatch: pytest.MonkeyPatch) -> None:
     for k, v in REQUIRED.items():
         monkeypatch.setenv(k, v)
     s = Settings()
-    assert (s.github_max_diff_bytes, s.github_max_files) == (2_000_000, 300)
+    assert s.github_max_diff_bytes == 2_000_000
     monkeypatch.setenv("GITHUB_MAX_DIFF_BYTES", "5000")
-    monkeypatch.setenv("GITHUB_MAX_FILES", "7")
     s = Settings()
-    assert (s.github_max_diff_bytes, s.github_max_files) == (5000, 7)
+    assert s.github_max_diff_bytes == 5000
 
 
-@pytest.mark.parametrize("name", ["GITHUB_MAX_DIFF_BYTES", "GITHUB_MAX_FILES"])
+@pytest.mark.parametrize("name", ["GITHUB_MAX_DIFF_BYTES"])
 def test_github_limits_must_be_positive(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
     for k, v in REQUIRED.items():
         monkeypatch.setenv(k, v)

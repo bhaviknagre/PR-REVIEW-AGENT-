@@ -4,7 +4,6 @@ import asyncio
 import json
 import time
 from collections.abc import Awaitable, Callable
-from typing import Any
 
 import httpx
 from pydantic import BaseModel, ConfigDict
@@ -24,11 +23,9 @@ API_VERSION = "2022-11-28"
 USER_AGENT = "pr-review/0.1"
 TIMEOUT = httpx.Timeout(connect=5.0, read=30.0, write=10.0, pool=5.0)
 MAX_DIFF_BYTES = 2_000_000
-MAX_FILES = 300
 MAX_RATE_WAIT = 60.0  # longest we will sleep for a rate limit before raising
 _ATTEMPTS = 3
 _BACKOFF = 0.5
-_PER_PAGE = 100
 
 
 class RateLimited(GitHubAuthError):
@@ -79,14 +76,12 @@ class GitHubClient:
         client: httpx.AsyncClient,
         *,
         max_diff_bytes: int = MAX_DIFF_BYTES,
-        max_files: int = MAX_FILES,
         clock: Callable[[], float] = time.time,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
         self._auth = auth
         self._client = client
         self._max_diff = max_diff_bytes
-        self._max_files = max_files
         self._clock = clock
         self._sleep = sleep
 
@@ -114,22 +109,6 @@ class GitHubClient:
     async def fetch_diff(self, pr: PullRequestRef) -> str:
         body = await self._get(pr, "", "application/vnd.github.diff", self._max_diff)
         return body.decode("utf-8", errors="replace")
-
-    async def fetch_files(self, pr: PullRequestRef) -> list[dict[str, Any]]:
-        files: list[dict[str, Any]] = []
-        page = 1
-        while True:
-            batch = json.loads(
-                await self._get(
-                    pr, f"/files?per_page={_PER_PAGE}&page={page}", "application/vnd.github+json"
-                )
-            )
-            files += batch
-            if len(files) > self._max_files:
-                raise DiffTooLarge(f"more than {self._max_files} changed files")
-            if len(batch) < _PER_PAGE:
-                return files
-            page += 1
 
     async def _get(
         self, pr: PullRequestRef, suffix: str, accept: str, limit: int | None = None

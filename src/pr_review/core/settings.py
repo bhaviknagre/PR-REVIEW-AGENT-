@@ -24,7 +24,6 @@ class WorkerConfig(BaseSettings):
     workspace_max_bytes: int = Field(default=1 << 30, ge=1)  # checkout cap (SPEC: repos to 1 GB)
     sandbox_max_repo_bytes: int = Field(default=1 << 30, ge=1)  # repo copy cap per sandbox run
     github_max_diff_bytes: int = Field(default=2_000_000, ge=1)  # PR diff size cap
-    github_max_files: int = Field(default=300, ge=1)  # PR changed-file cap
     sandbox_memory_bytes: int = Field(default=512 << 20, ge=64 << 20)  # per sandbox container
     sandbox_cpus: float = Field(default=1.0, gt=0)  # per sandbox container
     test_timeout_seconds: float = Field(default=300.0, gt=0)  # test budget; repo config may lower
@@ -54,7 +53,6 @@ class Settings(WorkerConfig):
     redis_url: SecretStr
 
     llm_review_model: str = "ollama/qwen2.5-coder:7b"
-    llm_triage_model: str = "ollama/qwen2.5-coder:1.5b"
     llm_fallback_models: list[str] = []
     llm_api_key: SecretStr | None = None  # not needed for local Ollama
     ollama_api_base: str = "http://localhost:11434"

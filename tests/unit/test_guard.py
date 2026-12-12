@@ -106,7 +106,7 @@ class _H(BaseHTTPRequestHandler):
 
 def provider(base: str) -> Provider:
     s = Settings.model_construct(
-        llm_review_model=MODEL, llm_triage_model=MODEL, llm_fallback_models=[], ollama_api_base=base
+        llm_review_model=MODEL, llm_fallback_models=[], ollama_api_base=base
     )
     return Provider(s, rng=lambda: 0.0)
 
