@@ -1,4 +1,4 @@
-"""Supersede: a newly accepted head SHA cancels queued/running jobs for the same PR.
+"""Supersede: a newly accepted head SHA cancels queued/running review jobs for the same PR.
 
 Rule: within one (repo, PR) the job accepted LAST wins. "Last" is decided by a per-PR
 transaction-scoped advisory lock on Postgres (SQLite serialises writers itself): whoever takes
@@ -40,6 +40,7 @@ def supersede_older(session: Session, job: Job) -> list[uuid.UUID]:
                 Job.repo == job.repo,
                 Job.pr_number == job.pr_number,
                 Job.id != job.id,
+                Job.kind == "review",
                 Job.status.in_(ACTIVE),
             )
             .values(status="superseded", finished_at=datetime.now(UTC))

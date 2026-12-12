@@ -168,6 +168,10 @@ def test_expired_lease_is_reclaimed_and_resumes_after_last_completed_stage(
     assert asyncio.run(lease.recover_expired(factory, enqueue, WorkerConfig())) == 1
     assert _row(factory, jid) == ("queued", None) and [j for j, _ in sent] == [jid]
 
+    with factory() as s:  # the retry delay is stored as run_after; let it elapse
+        s.execute(update(Job).where(Job.id == jid).values(run_after=datetime.now(UTC)))
+        s.commit()
+
     calls: list[str] = []
     stages: dict[str, queue.Stage] = {}
     for name in state.STAGES:

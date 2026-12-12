@@ -1,4 +1,6 @@
-"""ARQ worker. Redis/ARQ only delivers job ids; the Postgres lease (state.claim) is the guard, so
+"""Postgres job queue (enqueue, claim, wait_for_work) and, until T-58, the ARQ worker.
+
+ARQ worker: Redis/ARQ only delivers job ids; the Postgres lease (state.claim) is the guard, so
 a lost or duplicated message can never cause double processing."""
 
 import asyncio
@@ -13,9 +15,11 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import psycopg
 from arq import cron
 from arq.connections import ArqRedis, RedisSettings, create_pool
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import create_engine, func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from pr_review.core.logging import bind
@@ -24,6 +28,7 @@ from pr_review.core.settings import WorkerConfig
 from pr_review.jobs import lease, retry, state
 from pr_review.jobs.supersede import is_cancelled
 from pr_review.store.models import Job
+from pr_review.store.repositories import JobRepository
 from pr_review.store.retention import run_retention
 
 log = logging.getLogger(__name__)
@@ -38,6 +43,71 @@ FAILURE_POST_TIMEOUT_S = 120.0
 CFG = WorkerConfig()
 STALE_QUEUED_AFTER = timedelta(seconds=120)
 SWEEP_BATCH = 100
+
+
+NOTIFY_CHANNEL = "jobs_ready"
+WAIT_POLL_S = 30.0  # fallback poll: covers a NOTIFY missed while not listening
+
+
+async def enqueue(
+    db: Session, kind: str, payload: dict[str, Any], dedupe_key: str, delay_s: float = 0
+) -> uuid.UUID:
+    """Insert a queued job and NOTIFY jobs_ready in one transaction. A repeated ``dedupe_key``
+    returns the existing job's id and inserts nothing. Review jobs carry repo, pr_number,
+    head_sha and installation_id in ``payload``; other kinds may omit them."""
+    run_after = datetime.now(UTC) + timedelta(seconds=delay_s) if delay_s > 0 else None
+    try:
+        with db.begin_nested():
+            job = JobRepository(db).create(
+                payload.get("repo", ""),
+                payload.get("pr_number", 0),
+                payload.get("head_sha", dedupe_key[:64]),
+                payload.get("installation_id", 0),
+                kind=kind,
+                payload=payload,
+                dedupe_key=dedupe_key,
+                run_after=run_after,
+            )
+    except IntegrityError:  # lost the race on dedupe_key (or the review identity)
+        existing = db.scalar(select(Job.id).where(Job.dedupe_key == dedupe_key))
+        if existing is None:
+            raise
+        db.commit()
+        return existing
+    db.execute(text("SELECT pg_notify(:c, :p)"), {"c": NOTIFY_CHANNEL, "p": kind})
+    job_id = job.id
+    db.commit()
+    return job_id
+
+
+async def claim(
+    db: Session,
+    owner: str,
+    kinds: set[str],
+    ttl: timedelta = timedelta(seconds=CFG.worker_lease_seconds),
+) -> Job | None:
+    """Lease the oldest ready job of one of ``kinds`` (FOR UPDATE SKIP LOCKED), or None."""
+    now = datetime.now(UTC)
+    job = db.scalar(
+        select(Job)
+        .where(state.ready(now), Job.kind.in_(kinds))
+        .order_by(Job.created_at)
+        .limit(1)
+        .with_for_update(skip_locked=True)
+    )
+    if job is None:
+        db.rollback()
+        return None
+    state.lease_job(db, job, owner, ttl, now)
+    return job
+
+
+async def wait_for_work(conn: psycopg.AsyncConnection[Any], timeout_s: float = WAIT_POLL_S) -> bool:
+    """LISTEN jobs_ready; True when a notification arrived, False after ``timeout_s``."""
+    await conn.execute(f"LISTEN {NOTIFY_CHANNEL}")
+    async for _ in conn.notifies(timeout=timeout_s, stop_after=1):
+        return True
+    return False
 
 
 class ArqEnqueuer:
@@ -186,7 +256,9 @@ async def sweep_stale_queued(ctx: dict[str, Any]) -> int:
         ids = list(
             session.scalars(
                 select(Job.id)
-                .where(Job.status == state.QUEUED, Job.leased_by.is_(None), Job.updated_at < cutoff)
+                .where(
+                    state.ready(datetime.now(UTC)), Job.leased_by.is_(None), Job.updated_at < cutoff
+                )
                 .limit(SWEEP_BATCH)
             )
         )

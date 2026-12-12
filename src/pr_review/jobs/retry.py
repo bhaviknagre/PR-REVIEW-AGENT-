@@ -141,9 +141,10 @@ def handle_failure(
     try:
         if retry:
             state.transition(session, job_id, state.RUNNING, state.FAILED, error)
-            attempt.next_retry_at = (now or datetime.now(UTC)) + timedelta(seconds=delay)
+            due = (now or datetime.now(UTC)) + timedelta(seconds=delay)
+            attempt.next_retry_at = due
             state.transition(
-                session, job_id, state.FAILED, state.QUEUED, f"retry {stage} in {delay:.1f}s"
+                session, job_id, state.FAILED, state.QUEUED, f"retry {stage} in {delay:.1f}s", due
             )
             return Decision("retry", delay, error)
         why = "attempts exhausted" if is_retryable(exc) else "permanent error"
