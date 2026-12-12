@@ -98,8 +98,9 @@ def test_unsigned_flood_hits_ip_limit_and_installation_only_when_verified(tmp_pa
         assert codes == [401, 401, 401, 429, 429]
         r = c.post("/webhook/github", content=b"{}")
         assert r.status_code == 429 and int(r.headers["Retry-After"]) >= 1
-        assert not redis_keys(redis, "rl:inst:")
+        assert not any(k.startswith("inst:") for k in app.state.limiter._buckets)
         app.state.limiter._ip_limit = 100
+        app.state.limiter._buckets.clear()  # a drained bucket does not refill on a limit change
         body = json.dumps(
             {
                 "action": "opened",
@@ -115,10 +116,3 @@ def test_unsigned_flood_hits_ip_limit_and_installation_only_when_verified(tmp_pa
     with engine.connect() as conn:
         assert conn.scalar(select(func.count()).select_from(Job)) == 1
     engine.dispose()
-
-
-def redis_keys(redis: FakeAsyncRedis, prefix: str) -> list[str]:
-    import asyncio
-
-    keys = asyncio.run(redis.keys(prefix + "*"))
-    return [k.decode() for k in keys]

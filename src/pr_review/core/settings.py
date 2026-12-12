@@ -55,6 +55,9 @@ class Settings(WorkerConfig):
 
     llm_review_model: str = "ollama/qwen2.5-coder:7b"
     llm_fallback_models: list[str] = []
+    trusted_proxies: list[
+        str
+    ] = []  # TRUSTED_PROXIES (JSON list): peers whose X-Forwarded-For is honoured
     llm_api_key: SecretStr | None = None  # not needed for local Ollama
     ollama_api_base: str = "http://localhost:11434"
     llm_job_budget_usd: float = Field(default=1.0, ge=0)

@@ -1,6 +1,6 @@
 """Application factory; the startup point where secrets are registered for log redaction.
 
-Startup (lifespan) builds the DB engine, Redis client (rate limiter), Postgres job enqueuer
+Startup (lifespan) builds the DB engine, Redis client, Postgres job enqueuer
 and, when ROLE=all, the worker loops, and exposes them on
 ``app.state``; each can be injected so tests need no real Postgres or Redis.
 """
@@ -62,7 +62,7 @@ def create_app(
         st = app.state
         st.session_factory, st.enqueuer = factory, enq
         st.db_check, st.redis_check = health.db_checker(factory), health.redis_checker(r)
-        st.limiter = RateLimiter(r)
+        st.limiter = RateLimiter(trusted_proxies=settings.trusted_proxies)
         try:
             yield
         finally:
