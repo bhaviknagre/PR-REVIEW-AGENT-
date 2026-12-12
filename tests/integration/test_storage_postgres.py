@@ -6,6 +6,7 @@ import subprocess
 import time
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -124,3 +125,17 @@ def test_admin_requeue_state_machine(engine: Engine) -> None:
         assert requeue(s, dead_id) is False  # no longer dead-lettered
         assert requeue(s, live_id) is False  # never dead-lettered
         assert s.get(Job, live_id).status == "queued"  # type: ignore[union-attr]
+
+
+def test_job_create_with_queue_fields(engine: Engine) -> None:
+    when = datetime(2030, 1, 1, tzinfo=UTC)
+    with Session(engine) as s:
+        job = JobRepository(s).create(
+            "o/r", 60, "q1", 7, kind="reply", payload={"comment_id": 5}, dedupe_key="k-60",
+            run_after=when,
+        )  # fmt: skip
+        plain = JobRepository(s).create("o/r", 61, "q2", 7)
+        s.commit()
+        assert (job.kind, job.payload, job.dedupe_key) == ("reply", {"comment_id": 5}, "k-60")
+        assert job.run_after == when
+        assert (plain.kind, plain.payload, plain.dedupe_key) == ("review", {}, None)
