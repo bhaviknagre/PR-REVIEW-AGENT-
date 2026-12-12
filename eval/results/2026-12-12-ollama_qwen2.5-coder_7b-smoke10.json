@@ -1,0 +1,1616 @@
+{
+  "date": "2026-12-12",
+  "model": "ollama/qwen2.5-coder:7b",
+  "subset": "smoke10",
+  "judge": {
+    "provider": "groq",
+    "model": "gpt-oss-120b"
+  },
+  "method": "Martian criteria, batched per golden (free-tier adaptation)",
+  "complete": true,
+  "prs_scored": 10,
+  "prs_excluded": 0,
+  "excluded": [],
+  "overall": {
+    "strict": {
+      "tp": 2,
+      "fp": 216,
+      "fn": 21,
+      "precision": 0.009174311926605505,
+      "recall": 0.08695652173913043,
+      "f1": 0.016597510373443983
+    },
+    "core": {
+      "tp": 2,
+      "fp": 216,
+      "fn": 25,
+      "precision": 0.009174311926605505,
+      "recall": 0.07407407407407407,
+      "f1": 0.0163265306122449
+    },
+    "all": {
+      "tp": 2,
+      "fp": 216,
+      "fn": 26,
+      "precision": 0.009174311926605505,
+      "recall": 0.07142857142857142,
+      "f1": 0.016260162601626018
+    },
+    "mean_review_seconds": 1102.4,
+    "candidates": 223,
+    "goldens": 28
+  },
+  "prs": {
+    "calcom/cal.com#14740": {
+      "title": "Add guest management functionality to existing bookings",
+      "candidates": 34,
+      "goldens": 6,
+      "judge_errors": 0,
+      "judge_complete": true,
+      "profiles": {
+        "strict": {
+          "tp": 0,
+          "fp": 34,
+          "fn": 6,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "core": {
+          "tp": 0,
+          "fp": 34,
+          "fn": 6,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "all": {
+          "tp": 0,
+          "fp": 34,
+          "fn": 6,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "candidate_list": [
+        {
+          "text": "[INFO/style] apps/web/components/booking/BookingListItem.tsx:193: Overly complex function logic in BookingListItem. The addition of a new menu item for adding guests adds complexity to the component's logic. This could potentially lead to bugs or maintenance issues if not handled carefully.",
+          "path": "apps/web/components/booking/BookingListItem.tsx",
+          "line": 193
+        },
+        {
+          "text": "[INFO/style] apps/web/components/booking/BookingListItem.tsx:357: Duplicated component rendering logic in BookingListItem. The AddGuestsDialog is rendered conditionally based on the state of isOpenAddGuestsDialog. However, this logic is duplicated with the import statement above, which could be refactored for clarity and maintainability.",
+          "path": "apps/web/components/booking/BookingListItem.tsx",
+          "line": 357
+        },
+        {
+          "text": "[MINOR/style] apps/web/components/dialog/AddGuestsDialog.tsx:31: Unused import statement. The `trpc` import from '@calcom/trpc/react' is unused.",
+          "path": "apps/web/components/dialog/AddGuestsDialog.tsx",
+          "line": 31
+        },
+        {
+          "text": "[INFO/style] apps/web/public/static/locales/en/common.json:1124: Redundant translation key. The same message is defined twice with slightly different wording.",
+          "path": "apps/web/public/static/locales/en/common.json",
+          "line": 1124
+        },
+        {
+          "text": "[INFO/style] apps/web/public/static/locales/en/common.json:1136: Redundant translation key. The same message is defined twice with slightly different wording.",
+          "path": "apps/web/public/static/locales/en/common.json",
+          "line": 1136
+        },
+        {
+          "text": "[INFO/style] apps/web/public/static/locales/en/common.json:2434: Redundant translation key. The same message is defined twice with slightly different wording.",
+          "path": "apps/web/public/static/locales/en/common.json",
+          "line": 2434
+        },
+        {
+          "text": "[MAJOR/performance] packages/emails/email-manager.ts:526: N+1 queries detected in sendAddGuestsEmails function.. The code creates a new OrganizerAddGuestsEmail instance for each team member and attendee, potentially leading to N+1 queries if these instances fetch additional data from the database.",
+          "path": "packages/emails/email-manager.ts",
+          "line": 526
+        },
+        {
+          "text": "[INFO/style] packages/emails/src/templates/OrganizerAddGuestsEmail.tsx:1: Component name does not clearly indicate purpose. The component `OrganizerAddGuestsEmail` is a wrapper around `OrganizerScheduledEmail`, but its name does not reflect this or the specific functionality it adds. A clearer name could improve understanding.",
+          "path": "packages/emails/src/templates/OrganizerAddGuestsEmail.tsx",
+          "line": 1
+        },
+        {
+          "text": "[INFO/performance] packages/emails/templates/attendee-add-guests-email.ts:10: Potential blocking call in async method.. The use of `await` inside the `getNodeMailerPayload` method might lead to blocking if the `renderEmail`, `getFormattedDate`, or any other method being awaited is not properly optimized for asynchronous execution.",
+          "path": "packages/emails/templates/attendee-add-guests-email.ts",
+          "line": 10
+        },
+        {
+          "text": "[INFO/style] packages/emails/templates/attendee-add-guests-email.ts:1: Class name could be more descriptive. The class name 'AttendeeAddGuestsEmail' is clear but might benefit from being more descriptive, especially if this class is used in a larger system.",
+          "path": "packages/emails/templates/attendee-add-guests-email.ts",
+          "line": 1
+        },
+        {
+          "text": "[INFO/style] packages/emails/templates/attendee-add-guests-email.ts:7: The 'generateIcsString' method call could be moved to a separate function for clarity. Breaking down the logic into smaller, more focused functions can improve readability and maintainability.",
+          "path": "packages/emails/templates/attendee-add-guests-email.ts",
+          "line": 7
+        },
+        {
+          "text": "[INFO/style] packages/emails/templates/attendee-add-guests-email.ts:21: The 'replyTo' field could be optional or removed if not used. If the 'replyTo' email is not necessary, it can be removed to avoid potential confusion.",
+          "path": "packages/emails/templates/attendee-add-guests-email.ts",
+          "line": 21
+        },
+        {
+          "text": "[INFO/style] packages/emails/templates/attendee-add-guests-email.ts:27: The 'renderEmail' function call could be moved to a separate function for clarity. Breaking down the logic into smaller, more focused functions can improve readability and maintainability.",
+          "path": "packages/emails/templates/attendee-add-guests-email.ts",
+          "line": 27
+        },
+        {
+          "text": "[INFO/correctness] packages/emails/templates/organizer-add-guests-email.ts:10: Unnecessary check for `this.teamMember?.email` since it will always be defined or fall back to organizer's email.. The line checks if `this.teamMember?.email` is truthy and falls back to the organizer's email. This logic can be simplified by directly using `this.calEvent.organizer.email` as there should always be a fallback available.",
+          "path": "packages/emails/templates/organizer-add-guests-email.ts",
+          "line": 10
+        },
+        {
+          "text": "[INFO/correctness] packages/emails/templates/organizer-add-guests-email.ts:24: Consider using a more descriptive variable name for `APP_NAME`.. The current variable name is generic and doesn't clearly convey its purpose. A more descriptive name could help improve code readability and maintainability.",
+          "path": "packages/emails/templates/organizer-add-guests-email.ts",
+          "line": 24
+        },
+        {
+          "text": "[INFO/security] packages/emails/templates/organizer-add-guests-email.ts:14: Potential SQL Injection in generateIcsString method call. The `generateIcsString` function is called with user input (`this.calEvent`, `this.t(\"new_guests_added\")`, etc.) without any sanitization or parameterized queries, which could lead to SQL injection if the input contains malicious SQL code.",
+          "path": "packages/emails/templates/organizer-add-guests-email.ts",
+          "line": 14
+        },
+        {
+          "text": "[INFO/performance] packages/emails/templates/organizer-add-guests-email.ts:26: String concatenation in loop. The toAddresses array is being built by joining email addresses with a comma, which could be inefficient if there are many attendees.",
+          "path": "packages/emails/templates/organizer-add-guests-email.ts",
+          "line": 26
+        },
+        {
+          "text": "[INFO/style] packages/emails/templates/organizer-add-guests-email.ts:28: Use template literals for string interpolation instead of concatenation.. Template literals improve readability and maintainability by making it easier to handle complex strings with embedded expressions.",
+          "path": "packages/emails/templates/organizer-add-guests-email.ts",
+          "line": 28
+        },
+        {
+          "text": "[MAJOR/correctness] packages/trpc/server/routers/viewer/bookings/_router.tsx:81: Unreachable code in addGuests mutation handler.. The code checks if UNSTABLE_HANDLER_CACHE.addGuests is undefined and then immediately assigns a value to it. The check again on the next line is unnecessary and will never be true, making this code unreachable.",
+          "path": "packages/trpc/server/routers/viewer/bookings/_router.tsx",
+          "line": 81
+        },
+        {
+          "text": "[INFO/performance] packages/trpc/server/routers/viewer/bookings/_router.tsx:79: Lazy loading of handlers can be optimized.. The handler is loaded lazily, which might cause a performance overhead if the handler is frequently accessed. Consider pre-loading the handler to reduce latency.",
+          "path": "packages/trpc/server/routers/viewer/bookings/_router.tsx",
+          "line": 79
+        },
+        {
+          "text": "[MINOR/style] packages/trpc/server/routers/viewer/bookings/_router.tsx:79: Unreachable code. The code checks if `UNSTABLE_HANDLER_CACHE.addGuests` is null twice, but it will never be null due to the previous import and type safety check.",
+          "path": "packages/trpc/server/routers/viewer/bookings/_router.tsx",
+          "line": 79
+        },
+        {
+          "text": "[MINOR/correctness] packages/trpc/server/routers/viewer/bookings/addGuests.handler.ts:170: Logging an error without rethrowing it or handling it properly. The error caught in the try-catch block is logged but not handled. This could lead to potential issues if the error needs to be propagated up the call stack.",
+          "path": "packages/trpc/server/routers/viewer/bookings/addGuests.handler.ts",
+          "line": 170
+        },
+        {
+          "text": "[INFO/security] packages/trpc/server/routers/viewer/bookings/addGuests.handler.ts:70: Blacklisting of guest emails is done using a static list from an environment variable.. This could be bypassed if the environment variable is not properly secured or updated, allowing untrusted guests to bypass the blacklist.",
+          "path": "packages/trpc/server/routers/viewer/bookings/addGuests.handler.ts",
+          "line": 70
+        },
+        {
+          "text": "[INFO/security] packages/trpc/server/routers/viewer/bookings/addGuests.handler.ts:164: Error handling for sending emails is minimal, logging an error but not propagating it.. This could mask issues with email sending and make debugging difficult. It's better to propagate errors so they can be handled appropriately.",
+          "path": "packages/trpc/server/routers/viewer/bookings/addGuests.handler.ts",
+          "line": 164
+        },
+        {
+          "text": "[INFO/performance] packages/trpc/server/routers/viewer/bookings/addGuests.handler.ts:1: No clear algorithmic complexity problems, N+1 queries, work repeated inside loops, needless copies, blocking calls in async code, or unbounded memory use identified.. The provided handler handles adding guests to a booking and appears to perform necessary database operations efficiently. It uses Prisma for database interactions, which is generally efficient with proper indexing and query optimization. There are no obvious issues that would suggest significant performance concerns based on the given code snippet.",
+          "path": "packages/trpc/server/routers/viewer/bookings/addGuests.handler.ts",
+          "line": 1
+        },
+        {
+          "text": "[MINOR/style] packages/trpc/server/routers/viewer/bookings/addGuests.handler.ts:160: Error handling is weak in sendAddGuestsEmails call.. The error is caught and logged, but no action is taken to notify the user or fallback on a different method of communication if emails fail.",
+          "path": "packages/trpc/server/routers/viewer/bookings/addGuests.handler.ts",
+          "line": 160
+        },
+        {
+          "text": "[INFO/correctness] packages/ui/form/MultiEmail.tsx:17: Default value for 'value' is not used.. The default value assigned to 'value' in line 17 does not seem necessary as the component expects a non-empty array through props.",
+          "path": "packages/ui/form/MultiEmail.tsx",
+          "line": 17
+        },
+        {
+          "text": "[MINOR/performance] packages/ui/form/MultiEmail.tsx:32: Needless copy inside loop. The line creates a new array `updatedValue` on each iteration of the map, which is unnecessary as it can be done once before the map.",
+          "path": "packages/ui/form/MultiEmail.tsx",
+          "line": 32
+        },
+        {
+          "text": "[MINOR/performance] packages/ui/form/MultiEmail.tsx:59: Needless copy inside loop. The line creates a new array `updatedValue` on each click, which is unnecessary as it can be done once before the onClick.",
+          "path": "packages/ui/form/MultiEmail.tsx",
+          "line": 59
+        },
+        {
+          "text": "[MINOR/performance] packages/ui/form/MultiEmail.tsx:76: Needless copy inside loop. The line creates a new array `updatedValue` on each click, which is unnecessary as it can be done once before the onClick.",
+          "path": "packages/ui/form/MultiEmail.tsx",
+          "line": 76
+        },
+        {
+          "text": "[INFO/style] packages/ui/form/MultiEmail.tsx:14: Redundant assignment to 'value'. The value is being reassigned from the props to itself, which is unnecessary.",
+          "path": "packages/ui/form/MultiEmail.tsx",
+          "line": 14
+        },
+        {
+          "text": "[INFO/style] packages/ui/form/MultiEmail.tsx:21: Duplicated logic for adding/removing emails. The same code is used for both the 'value.length' condition and outside of it, which can be simplified.",
+          "path": "packages/ui/form/MultiEmail.tsx",
+          "line": 21
+        },
+        {
+          "text": "[INFO/style] packages/ui/form/MultiEmailLazy.tsx:2: Comments may be unnecessary for code that is straightforward. The comment about the file size being large but only used by some users is self-explanatory and can be removed to reduce clutter.",
+          "path": "packages/ui/form/MultiEmailLazy.tsx",
+          "line": 2
+        },
+        {
+          "text": "[INFO/style] packages/ui/index.tsx:153: TODO comment indicates potential refactoring needed. The addition of a new export is marked with a TODO comment, suggesting that this might be temporary or requires further consideration before finalizing the codebase.",
+          "path": "packages/ui/index.tsx",
+          "line": 153
+        }
+      ],
+      "matches": [],
+      "review_seconds": 1261.3,
+      "review": {
+        "chunks": 15,
+        "failed_chunks": 0,
+        "omitted": 0
+      }
+    },
+    "calcom/cal.com#8330": {
+      "title": "Advanced date override handling and timezone compatibility improvements",
+      "candidates": 14,
+      "goldens": 2,
+      "judge_errors": 0,
+      "judge_complete": true,
+      "profiles": {
+        "strict": {
+          "tp": 0,
+          "fp": 14,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "core": {
+          "tp": 0,
+          "fp": 14,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "all": {
+          "tp": 0,
+          "fp": 14,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "candidate_list": [
+        {
+          "text": "[CRITICAL/correctness] apps/web/test/lib/getSchedule.test.ts:789: Unnecessary time override for UTC event. The timezone parameter is '+6:00', which is the same as UTC. Overriding the time with a different value will not affect the result, leading to unnecessary complexity.",
+          "path": "apps/web/test/lib/getSchedule.test.ts",
+          "line": 789
+        },
+        {
+          "text": "[MINOR/style] apps/web/test/lib/getSchedule.test.ts:789: Variable name is too long. The variable name 'scheduleForEventOnADayWithDateOverrideDifferentTimezone' is overly verbose and could be shortened for better readability.",
+          "path": "apps/web/test/lib/getSchedule.test.ts",
+          "line": 789
+        },
+        {
+          "text": "[MINOR/style] apps/web/test/lib/getSchedule.test.ts:793: String interpolation could be simplified. The string `${plus1DateString}T18:30:00.000Z` can be simplified to `plus1DateString + 'T18:30:00.000Z'` for better readability.",
+          "path": "apps/web/test/lib/getSchedule.test.ts",
+          "line": 793
+        },
+        {
+          "text": "[MINOR/style] apps/web/test/lib/getSchedule.test.ts:795: String interpolation could be simplified. The string `${plus2DateString}T18:29:59.999Z` can be simplified to `plus2DateString + 'T18:29:59.999Z'` for better readability.",
+          "path": "apps/web/test/lib/getSchedule.test.ts",
+          "line": 795
+        },
+        {
+          "text": "[MAJOR/correctness] packages/lib/slots.ts:219: Potential division by zero when calculating offset if organizerUtcOffset is equal to inviteeUtcOffset. The code attempts to calculate an offset between two time zones. If the UTC offsets are the same, this will result in a division by zero error.",
+          "path": "packages/lib/slots.ts",
+          "line": 219
+        },
+        {
+          "text": "[INFO/performance] packages/lib/slots.ts:215: Timezone conversion is performed inside the loop.. Converting timezones for each override inside a loop can lead to performance issues, especially if there are many overrides.",
+          "path": "packages/lib/slots.ts",
+          "line": 215
+        },
+        {
+          "text": "[MAJOR/style] packages/lib/slots.ts:213: Unnecessary use of 'dayjs(override.start.toString())'. The conversion to string and back to dayjs is redundant and can be simplified.",
+          "path": "packages/lib/slots.ts",
+          "line": 213
+        },
+        {
+          "text": "[CRITICAL/correctness] packages/trpc/server/routers/viewer/slots.ts:150: Potential logic error in workingHours check. The condition `if (start < workingHour.startTime || end > workingHour.endTime)` will always be true, as start and end are the same. This will exclude all slots from being considered available during working hours.",
+          "path": "packages/trpc/server/routers/viewer/slots.ts",
+          "line": 150
+        },
+        {
+          "text": "[MAJOR/performance] packages/trpc/server/routers/viewer/slots.ts:22: Potential N+1 query issue due to repeated checks inside loops.. The code includes multiple checks for date overrides and working hours inside loops, which could lead to an N+1 query if not optimized properly. Each iteration of the loop may result in additional database queries.",
+          "path": "packages/trpc/server/routers/viewer/slots.ts",
+          "line": 22
+        },
+        {
+          "text": "[INFO/style] packages/trpc/server/routers/viewer/slots.ts:80: Duplicate parameter 'workingHours'. The parameter 'workingHours' is defined twice in the function signature.",
+          "path": "packages/trpc/server/routers/viewer/slots.ts",
+          "line": 80
+        },
+        {
+          "text": "[INFO/style] packages/trpc/server/routers/viewer/slots.ts:93: Duplicate parameter 'organizerTimeZone'. The parameter 'organizerTimeZone' is defined twice in the function signature.",
+          "path": "packages/trpc/server/routers/viewer/slots.ts",
+          "line": 93
+        },
+        {
+          "text": "[INFO/style] packages/trpc/server/routers/viewer/slots.ts:456: Duplicate code block for adding timeZone to organizerTimeZone. The same code block is used twice in different contexts.",
+          "path": "packages/trpc/server/routers/viewer/slots.ts",
+          "line": 456
+        },
+        {
+          "text": "[INFO/style] packages/trpc/server/routers/viewer/slots.ts:492: Duplicate code block for adding timeZone to organizerTimeZone. The same code block is used twice in different contexts.",
+          "path": "packages/trpc/server/routers/viewer/slots.ts",
+          "line": 492
+        },
+        {
+          "text": "[INFO/style] packages/trpc/server/routers/viewer/slots.ts:517: Duplicate code block for adding timeZone to organizerTimeZone. The same code block is used twice in different contexts.",
+          "path": "packages/trpc/server/routers/viewer/slots.ts",
+          "line": 517
+        }
+      ],
+      "matches": [],
+      "review_seconds": 410.9,
+      "review": {
+        "chunks": 4,
+        "failed_chunks": 0,
+        "omitted": 0
+      }
+    },
+    "ai-code-review-evaluation/discourse-graphite#4": {
+      "title": "Enhance embed URL handling and validation system",
+      "candidates": 68,
+      "goldens": 8,
+      "judge_errors": 0,
+      "judge_complete": true,
+      "profiles": {
+        "strict": {
+          "tp": 0,
+          "fp": 68,
+          "fn": 8,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "core": {
+          "tp": 0,
+          "fp": 68,
+          "fn": 8,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "all": {
+          "tp": 0,
+          "fp": 68,
+          "fn": 8,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "candidate_list": [
+        {
+          "text": "[MINOR/security] app/assets/javascripts/embed.js:7: Potential SQL Injection vulnerability in query construction.. The code constructs a URL by concatenating strings, which could be vulnerable to SQL injection if `discourseUrl` or `discourseEmbedUrl` contain malicious input. Use parameterized queries instead.",
+          "path": "app/assets/javascripts/embed.js",
+          "line": 7
+        },
+        {
+          "text": "[INFO/correctness] app/controllers/embed_controller.rb:12: Potential issue with rendering 'loading' if no topic_id is found.. The method does not explicitly handle the case where rendering 'loading' might fail or cause unexpected behavior.",
+          "path": "app/controllers/embed_controller.rb",
+          "line": 12
+        },
+        {
+          "text": "[INFO/security] app/controllers/embed_controller.rb:9: Using string interpolation for query parameters.. String interpolation can lead to SQL or command injection if not properly handled. Consider using parameterized queries or ActiveRecord methods.",
+          "path": "app/controllers/embed_controller.rb",
+          "line": 9
+        },
+        {
+          "text": "[MINOR/style] app/controllers/embed_controller.rb:10: Variable `topic_id` is reassigned multiple times.. The variable is initially assigned a value and then later overwritten without clear justification.",
+          "path": "app/controllers/embed_controller.rb",
+          "line": 10
+        },
+        {
+          "text": "[MINOR/performance] app/jobs/regular/retrieve_topic.rb:12: N+1 query potential. The query to retrieve the user by id is done inside a conditional block. If `args[:user_id]` is frequently used, it could lead to an N+1 query issue.",
+          "path": "app/jobs/regular/retrieve_topic.rb",
+          "line": 12
+        },
+        {
+          "text": "[INFO/style] app/jobs/regular/retrieve_topic.rb:18: Complex logic inside a single method. The execution of the `execute` method is relatively complex, with conditional checks and external dependencies. This could make it harder to maintain in the future.",
+          "path": "app/jobs/regular/retrieve_topic.rb",
+          "line": 18
+        },
+        {
+          "text": "[INFO/style] app/jobs/regular/retrieve_topic.rb:13: Variable initialization with unnecessary condition. The variable `user` is initialized to `nil`, but only used in a conditional check. This could be simplified by directly checking if `args[:user_id]` is present.",
+          "path": "app/jobs/regular/retrieve_topic.rb",
+          "line": 13
+        },
+        {
+          "text": "[CRITICAL/correctness] app/jobs/scheduled/poll_feed.rb:16: Division by zero error if SiteSetting.embed_by_username is not present.. The code does not handle the case where SiteSetting.embed_by_username is nil, which would cause a division by zero error when calling downcase on nil.",
+          "path": "app/jobs/scheduled/poll_feed.rb",
+          "line": 16
+        },
+        {
+          "text": "[CRITICAL/correctness] app/jobs/scheduled/poll_feed.rb:29: Unhanled error if open(SiteSetting.feed_polling_url) fails.. The code does not handle any errors that may occur when opening the URL, such as a network error or an invalid URL.",
+          "path": "app/jobs/scheduled/poll_feed.rb",
+          "line": 29
+        },
+        {
+          "text": "[CRITICAL/security] app/jobs/scheduled/poll_feed.rb:17: Hard-coded secret in SiteSetting.embed_by_username. The username is hard-coded and could be used maliciously if compromised.",
+          "path": "app/jobs/scheduled/poll_feed.rb",
+          "line": 17
+        },
+        {
+          "text": "[INFO/security] app/jobs/scheduled/poll_feed.rb:28: Potential SQL injection risk when using open(SiteSetting.feed_polling_url). The URL is directly passed to open(), which could be manipulated to execute arbitrary code.",
+          "path": "app/jobs/scheduled/poll_feed.rb",
+          "line": 28
+        },
+        {
+          "text": "[INFO/security] app/jobs/scheduled/poll_feed.rb:34: Potential XSS risk when using CGI.unescapeHTML(i.content.scrub). While this mitigates some risks, further sanitization might be needed depending on the context.",
+          "path": "app/jobs/scheduled/poll_feed.rb",
+          "line": 34
+        },
+        {
+          "text": "[INFO/style] app/jobs/scheduled/poll_feed.rb:2: Header comments are too verbose for a single line comment.. The header should be concise and to the point, ideally one sentence long.",
+          "path": "app/jobs/scheduled/poll_feed.rb",
+          "line": 2
+        },
+        {
+          "text": "[INFO/style] app/jobs/scheduled/poll_feed.rb:15: Long conditional checks can be split for better readability.. Breaking the condition into multiple lines makes it easier to understand and maintain.",
+          "path": "app/jobs/scheduled/poll_feed.rb",
+          "line": 15
+        },
+        {
+          "text": "[INFO/style] app/jobs/scheduled/poll_feed.rb:21: Instance variable `@feed_key` is not used outside of this method.. If it's not needed, it should be removed to reduce clutter and potential for bugs.",
+          "path": "app/jobs/scheduled/poll_feed.rb",
+          "line": 21
+        },
+        {
+          "text": "[INFO/style] app/jobs/scheduled/poll_feed.rb:27: Long method can be refactored into smaller methods for better readability.. Breaking the logic into smaller functions improves maintainability and makes each piece easier to test.",
+          "path": "app/jobs/scheduled/poll_feed.rb",
+          "line": 27
+        },
+        {
+          "text": "[INFO/correctness] app/models/post.rb:134: Variable `raw` is used but not defined.. The variable `raw` is used in the return statement, but it has not been defined anywhere within the method.",
+          "path": "app/models/post.rb",
+          "line": 134
+        },
+        {
+          "text": "[INFO/security] app/models/post.rb:63: Hard-coded enumeration values. Using Enum.new directly in code can lead to confusion and potential maintenance issues. Consider using a constant for better readability.",
+          "path": "app/models/post.rb",
+          "line": 63
+        },
+        {
+          "text": "[INFO/security] app/models/post.rb:131: Potential XSS if raw HTML is used. The code allows for skipping the rendering pipeline to use raw HTML, which can lead to Cross-Site Scripting (XSS) vulnerabilities if not properly sanitized.",
+          "path": "app/models/post.rb",
+          "line": 131
+        },
+        {
+          "text": "[INFO/style] app/models/post.rb:63: Method name is not descriptive enough.. The method 'cook_methods' could be renamed to something more specific to its purpose, such as 'supported_cooking_types'. This would improve readability and maintainability.",
+          "path": "app/models/post.rb",
+          "line": 63
+        },
+        {
+          "text": "[INFO/style] app/models/post.rb:131: Comments are redundant.. The comments in the 'cook' method explain what the code does, which is already clear from the logic. Removing these comments would improve readability and maintainability.",
+          "path": "app/models/post.rb",
+          "line": 131
+        },
+        {
+          "text": "[MINOR/security] app/models/topic_embed.rb:14: XSS vulnerability in URL display. The URL is directly interpolated into an HTML string without proper sanitization, which could lead to cross-site scripting.",
+          "path": "app/models/topic_embed.rb",
+          "line": 14
+        },
+        {
+          "text": "[MINOR/security] app/models/topic_embed.rb:47: Potential SQL injection vulnerability. The URL is used directly in the query, which could be manipulated if not properly sanitized.",
+          "path": "app/models/topic_embed.rb",
+          "line": 47
+        },
+        {
+          "text": "[MINOR/security] app/models/topic_embed.rb:63: Potential XSS vulnerability in URL manipulation. The URL is manipulated and set as an attribute without proper sanitization, which could lead to cross-site scripting.",
+          "path": "app/models/topic_embed.rb",
+          "line": 63
+        },
+        {
+          "text": "[CRITICAL/performance] app/models/topic_embed.rb:71: Needless copying of HTML content in absolutize_urls method.. The Nokogiri::HTML.fragment method creates a new copy of the HTML, which can be expensive for large documents. This should be avoided if possible.",
+          "path": "app/models/topic_embed.rb",
+          "line": 71
+        },
+        {
+          "text": "[MINOR/style] app/models/topic_embed.rb:13: Unnecessary new lines in the contents string. Adding unnecessary new lines can make the code harder to read and maintain.",
+          "path": "app/models/topic_embed.rb",
+          "line": 13
+        },
+        {
+          "text": "[MINOR/style] app/models/topic_embed.rb:51: Unnecessary `require 'ruby-readability'` statement. If this is not used elsewhere in the file, it should be removed to keep the dependencies clean.",
+          "path": "app/models/topic_embed.rb",
+          "line": 51
+        },
+        {
+          "text": "[INFO/security] app/views/embed/best.html.erb:20: Using raw output for post.cooked can lead to XSS vulnerabilities.. The `raw` helper outputs the content without escaping, which can be dangerous if `post.cooked` contains user-generated input that might include HTML or JavaScript code.",
+          "path": "app/views/embed/best.html.erb",
+          "line": 20
+        },
+        {
+          "text": "[MINOR/style] app/views/embed/best.html.erb:12: Duplicated logic for rendering posts and footer.. The code for rendering posts is repeated between the header and footer. This can be refactored to improve maintainability.",
+          "path": "app/views/embed/best.html.erb",
+          "line": 12
+        },
+        {
+          "text": "[MINOR/style] app/views/embed/best.html.erb:5: Header logic duplicated between `if` and `else` blocks.. The code for the header is identical in both branches of the `if` statement. This can be refactored to reduce redundancy.",
+          "path": "app/views/embed/best.html.erb",
+          "line": 5
+        },
+        {
+          "text": "[MINOR/performance] app/views/embed/loading.html.erb:9: Potential blocking call in async code. setTimeout is a synchronous function that blocks the execution thread for the duration of its callback, which can affect performance.",
+          "path": "app/views/embed/loading.html.erb",
+          "line": 9
+        },
+        {
+          "text": "[INFO/style] config/locales/client.en.yml:1477: New key 'embedding' added without a description or context.. The addition of new keys in localization files should ideally include descriptions to ensure clarity and maintainability. This helps other developers understand the purpose of each key quickly.",
+          "path": "config/locales/client.en.yml",
+          "line": 1477
+        },
+        {
+          "text": "[INFO/style] config/locales/server.en.yml:32: Translation keys under 'embed' are not clearly grouped or organized.. The translation keys for the 'embed' section are scattered and do not follow a logical order, making it difficult to understand their purpose at a glance.",
+          "path": "config/locales/server.en.yml",
+          "line": 32
+        },
+        {
+          "text": "[INFO/style] config/locales/server.en.yml:768: Translation keys under 'feed_polling' are not clearly grouped or organized.. The translation keys for the 'feed_polling' section are scattered and do not follow a logical order, making it difficult to understand their purpose at a glance.",
+          "path": "config/locales/server.en.yml",
+          "line": 768
+        },
+        {
+          "text": "[INFO/style] config/routes.rb:245: Unnecessary route added for 'embed/best'. The route does not appear to serve any specific purpose and could be considered unnecessary.",
+          "path": "config/routes.rb",
+          "line": 245
+        },
+        {
+          "text": "[INFO/style] db/migrate/20131223171005_create_top_topics.rb:3: Add 'force: true' to ensure table creation is idempotent.. Using 'force: true' ensures that the migration can be run multiple times without causing errors due to existing tables. This improves maintainability and reduces the likelihood of deployment issues.",
+          "path": "db/migrate/20131223171005_create_top_topics.rb",
+          "line": 3
+        },
+        {
+          "text": "[MINOR/correctness] lib/post_revisor.rb:85: Redundant validation option check. The 'validate' option is already the default behavior, so adding '!@opts[:skip_validations]' is redundant.",
+          "path": "lib/post_revisor.rb",
+          "line": 85
+        },
+        {
+          "text": "[INFO/security] lib/post_revisor.rb:85: Validation option toggled without explicit validation logic.. The change introduces a toggle for validations in the save method but does not provide any additional validation logic when validations are skipped. This could potentially lead to inconsistent or unexpected data states.",
+          "path": "lib/post_revisor.rb",
+          "line": 85
+        },
+        {
+          "text": "[MINOR/performance] lib/post_revisor.rb:85: Unnecessary save call in loop. The method `extract_quoted_post_numbers` is called before saving the post, which could be computationally expensive. This operation might be repeated unnecessarily if it's done within a loop.",
+          "path": "lib/post_revisor.rb",
+          "line": 85
+        },
+        {
+          "text": "[INFO/style] lib/post_revisor.rb:85: Added redundant validation skip flag. The second save call already includes the validate option. Adding it again is unnecessary and could potentially confuse readers.",
+          "path": "lib/post_revisor.rb",
+          "line": 85
+        },
+        {
+          "text": "[INFO/correctness] lib/tasks/disqus.thor:148: Potential method name change for TopicEmbed.import_remote. The method name 'import_remote' might be misleading as it suggests importing from a remote source, but the implementation does not indicate that. This could lead to confusion.",
+          "path": "lib/tasks/disqus.thor",
+          "line": 148
+        },
+        {
+          "text": "[CRITICAL/security] lib/tasks/disqus.thor:148: Potential SQL injection vulnerability. The code constructs a query using string concatenation, which can lead to SQL injection if `t[:link]` is not properly sanitized.",
+          "path": "lib/tasks/disqus.thor",
+          "line": 148
+        },
+        {
+          "text": "[MINOR/performance] lib/tasks/disqus.thor:148: Potential for multiple queries if `TopicEmbed.import_remote` is inefficient. `TopicEmbed.import_remote` may not be optimized, leading to potential performance issues if it performs additional database queries or API calls within each iteration of the loop.",
+          "path": "lib/tasks/disqus.thor",
+          "line": 148
+        },
+        {
+          "text": "[INFO/style] lib/tasks/disqus.thor:148: Method name should be more descriptive. The method name 'import' is generic and does not clearly indicate its purpose.",
+          "path": "lib/tasks/disqus.thor",
+          "line": 148
+        },
+        {
+          "text": "[CRITICAL/correctness] lib/topic_retriever.rb:15: Handling URI error but missing rescue for nil embed_url. The `invalid_host?` method rescues `URI::InvalidURIError`, but if `@embed_url` is nil, it will raise a `NoMethodError` when trying to call `URI(@embed_url)`. This should be handled.",
+          "path": "lib/topic_retriever.rb",
+          "line": 15
+        },
+        {
+          "text": "[INFO/correctness] lib/topic_retriever.rb:28: Redis command assumes Redis is available and configured. The code uses `$redis` directly, which assumes Redis is already configured and connected. This should be checked for availability before use.",
+          "path": "lib/topic_retriever.rb",
+          "line": 28
+        },
+        {
+          "text": "[MINOR/correctness] lib/topic_retriever.rb:46: Potential race condition in `retrieved_recently?` method. The use of `$redis.setnx` and `$redis.expire` can lead to a race condition where two processes might end up setting the same key, which could be avoided by using Redis transactions or Lua scripts.",
+          "path": "lib/topic_retriever.rb",
+          "line": 46
+        },
+        {
+          "text": "[MAJOR/security] lib/topic_retriever.rb:52: Potential SQL injection in TopicEmbed.import_remote call. The code uses string interpolation to construct a SQL query, which can be vulnerable to SQL injection if the input is not properly sanitized.",
+          "path": "lib/topic_retriever.rb",
+          "line": 52
+        },
+        {
+          "text": "[INFO/performance] lib/topic_retriever.rb:29: Redis setnx can be costly in high concurrency scenarios.. Using Redis's setnx method for the first time to check and set a value atomically is generally okay, but it should be noted that if there's a lot of concurrent access, this operation might become a bottleneck. It could be worth considering alternatives like using Redis's SET with EXPIRE.",
+          "path": "lib/topic_retriever.rb",
+          "line": 29
+        },
+        {
+          "text": "[MINOR/performance] lib/topic_retriever.rb:37: Fetching user and performing remote fetch in the same method can be optimized.. The current approach fetches user details first, then checks if an embed exists, and finally performs the HTTP fetch. This results in redundant database operations if a TopicEmbed already exists. It would be more efficient to combine these checks into a single query or use a different approach to avoid unnecessary database hits.",
+          "path": "lib/topic_retriever.rb",
+          "line": 37
+        },
+        {
+          "text": "[INFO/style] lib/topic_retriever.rb:3: Class name starts with a lowercase letter.. Class names should start with an uppercase letter according to Ruby naming conventions.",
+          "path": "lib/topic_retriever.rb",
+          "line": 3
+        },
+        {
+          "text": "[MINOR/style] lib/topic_retriever.rb:14: Method 'retrieved_recently?' is nested too deeply.. Deep nesting can make the code harder to read and understand.",
+          "path": "lib/topic_retriever.rb",
+          "line": 14
+        },
+        {
+          "text": "[INFO/style] lib/topic_retriever.rb:25: Redis operations are nested within 'retrieved_recently?' method.. It's better to isolate Redis operations in a separate method for clarity and maintainability.",
+          "path": "lib/topic_retriever.rb",
+          "line": 25
+        },
+        {
+          "text": "[INFO/performance] spec/components/topic_retriever_spec.rb:27: Setting SiteSetting.embeddable_host in each test case is redundant.. The value of embeddable_host does not change between tests, so setting it once at the beginning of the describe block would suffice.",
+          "path": "spec/components/topic_retriever_spec.rb",
+          "line": 27
+        },
+        {
+          "text": "[INFO/style] spec/components/topic_retriever_spec.rb:1: No clear naming conventions used.. The method and variable names are generic and do not provide much context about their purpose or functionality. For example, 'embed_url', 'topic_retriever', and 'retrieve' lack descriptive names.",
+          "path": "spec/components/topic_retriever_spec.rb",
+          "line": 1
+        },
+        {
+          "text": "[INFO/style] spec/components/topic_retriever_spec.rb:1: No type hints or explicit variable declarations.. Ruby does not require type hints, but adding them can improve code readability and maintainability. Explicitly declaring variables with their expected types (e.g., `embed_url = String`, `topic_retriever = TopicRetriever`) would enhance clarity.",
+          "path": "spec/components/topic_retriever_spec.rb",
+          "line": 1
+        },
+        {
+          "text": "[INFO/style] spec/components/topic_retriever_spec.rb:1: Functionally, the code is clear but could be simplified.. The tests are repetitive and could benefit from refactoring into shared contexts or macros to reduce redundancy and improve maintainability. For instance, common setup code like `SiteSetting.expects(:embeddable_host).returns(\"eviltrout.com\")` could be moved outside the individual tests.",
+          "path": "spec/components/topic_retriever_spec.rb",
+          "line": 1
+        },
+        {
+          "text": "[INFO/style] spec/controllers/embed_controller_spec.rb:1: The controller spec lacks comments explaining the purpose of each test and the setup logic.. Comments help maintainers understand the intent behind the tests, making the code more readable and easier to maintain over time.",
+          "path": "spec/controllers/embed_controller_spec.rb",
+          "line": 1
+        },
+        {
+          "text": "[INFO/style] spec/jobs/poll_feed_spec.rb:12: Unnecessary blank lines. Blank lines are not necessary and can reduce readability.",
+          "path": "spec/jobs/poll_feed_spec.rb",
+          "line": 12
+        },
+        {
+          "text": "[INFO/style] spec/jobs/poll_feed_spec.rb:28: Unnecessary blank lines. Blank lines are not necessary and can reduce readability.",
+          "path": "spec/jobs/poll_feed_spec.rb",
+          "line": 28
+        },
+        {
+          "text": "[INFO/correctness] spec/models/topic_embed_spec.rb:19: The return value is not explicitly checked for nil.. Although the expectation is that TopicEmbed.import should return nil when the URL is malformed, it's good practice to ensure that the method actually returns nil and handle that case in the test.",
+          "path": "spec/models/topic_embed_spec.rb",
+          "line": 19
+        },
+        {
+          "text": "[INFO/security] spec/models/topic_embed_spec.rb:13: Hard-coded string in URL. The URL '[link removed] is hardcoded and not dynamic, which could be a security risk if the URL is sensitive.",
+          "path": "spec/models/topic_embed_spec.rb",
+          "line": 13
+        },
+        {
+          "text": "[INFO/security] spec/models/topic_embed_spec.rb:17: Potential XSS vulnerability in HTML content. The `contents` variable contains user-generated HTML, which could be used to inject malicious scripts.",
+          "path": "spec/models/topic_embed_spec.rb",
+          "line": 17
+        },
+        {
+          "text": "[MINOR/style] spec/models/topic_embed_spec.rb:3: Unnecessary blank line between require and describe block. Maintainability: Unnecessary blank lines can clutter the code and make it harder to read.",
+          "path": "spec/models/topic_embed_spec.rb",
+          "line": 3
+        },
+        {
+          "text": "[INFO/style] spec/models/topic_embed_spec.rb:14: Use of magic strings for user, title, url, and contents. Maintainability: Magic strings can make the code harder to understand and maintain. Consider using constants or variables with descriptive names.",
+          "path": "spec/models/topic_embed_spec.rb",
+          "line": 14
+        },
+        {
+          "text": "[INFO/style] spec/models/topic_embed_spec.rb:19: Redundant check for TopicEmbed.count. Maintainability: The count is checked after the method call. If the method returns nil, there should be no existing records.",
+          "path": "spec/models/topic_embed_spec.rb",
+          "line": 19
+        },
+        {
+          "text": "[INFO/style] spec/models/topic_embed_spec.rb:24: Redundant check for post's presence and attributes. Maintainability: The presence of the post is already checked in the previous line. Additional checks can be removed.",
+          "path": "spec/models/topic_embed_spec.rb",
+          "line": 24
+        },
+        {
+          "text": "[INFO/style] spec/models/topic_embed_spec.rb:37: Redundant check for TopicEmbed.where(topic_id: post.topic_id). Maintainability: The presence of the post is already checked in the previous line. Additional checks can be removed.",
+          "path": "spec/models/topic_embed_spec.rb",
+          "line": 37
+        }
+      ],
+      "matches": [],
+      "review_seconds": 2158.0,
+      "review": {
+        "chunks": 28,
+        "failed_chunks": 0,
+        "omitted": 0
+      }
+    },
+    "ai-code-review-evaluation/discourse-graphite#6": {
+      "title": "UX: show complete URL path if website domain is same as instance domain",
+      "candidates": 9,
+      "goldens": 1,
+      "judge_errors": 0,
+      "judge_complete": true,
+      "profiles": {
+        "strict": {
+          "tp": 0,
+          "fp": 9,
+          "fn": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "core": {
+          "tp": 0,
+          "fp": 9,
+          "fn": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "all": {
+          "tp": 0,
+          "fp": 9,
+          "fn": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "candidate_list": [
+        {
+          "text": "[INFO/style] app/assets/javascripts/discourse/templates/user/user.hbs:66: Variable names not consistent with rest of codebase. The variable name 'model.website_name' is used instead of the previously defined and more likely used variable 'websiteName'. This could lead to confusion or errors if 'websiteName' is expected elsewhere in the code.",
+          "path": "app/assets/javascripts/discourse/templates/user/user.hbs",
+          "line": 66
+        },
+        {
+          "text": "[INFO/performance] app/serializers/user_serializer.rb:137: Complex logic in `website_name` method. The `website_name` method contains a complex set of conditions that could potentially lead to performance issues, especially if called frequently.",
+          "path": "app/serializers/user_serializer.rb",
+          "line": 137
+        },
+        {
+          "text": "[MINOR/style] app/serializers/user_serializer.rb:140: Complex logic for determining website name.. The function handles multiple cases and conditions, making it harder to understand. Consider breaking down the logic into smaller functions.",
+          "path": "app/serializers/user_serializer.rb",
+          "line": 140
+        },
+        {
+          "text": "[INFO/style] app/serializers/user_serializer.rb:137: Function names are clear but could be more concise.. Consider renaming functions like `website_name` to something more concise, e.g., `extract_website_name`, if it captures the essence of the function's purpose better.",
+          "path": "app/serializers/user_serializer.rb",
+          "line": 137
+        },
+        {
+          "text": "[INFO/correctness] spec/serializers/user_serializer_spec.rb:69: Test cases for website name handling are incomplete.. The current test cases only cover the case where the instance domain is different from the website domain. No test cases are provided for when the instance domain matches the website domain or when the website domain is a parent of the instance domain.",
+          "path": "spec/serializers/user_serializer_spec.rb",
+          "line": 69
+        },
+        {
+          "text": "[INFO/security] spec/serializers/user_serializer_spec.rb:69: String-based website URL. Hard-coding a string into the query without validation or escaping can lead to potential security issues like XSS if the website input is not properly sanitized.",
+          "path": "spec/serializers/user_serializer_spec.rb",
+          "line": 69
+        },
+        {
+          "text": "[INFO/security] spec/serializers/user_serializer_spec.rb:76: String-based website URL handling. Hard-coding a string into the query without validation or escaping can lead to potential security issues like XSS if the website input is not properly sanitized.",
+          "path": "spec/serializers/user_serializer_spec.rb",
+          "line": 76
+        },
+        {
+          "text": "[INFO/performance] spec/serializers/user_serializer_spec.rb:73: Repetition of similar test cases. The same code and assertions are repeated across multiple tests, which could be simplified into a single test with parameterized input.",
+          "path": "spec/serializers/user_serializer_spec.rb",
+          "line": 73
+        },
+        {
+          "text": "[INFO/style] spec/serializers/user_serializer_spec.rb:69: Duplicated logic for website name handling. The same expectation is repeated in multiple tests with slight variations. This suggests that the logic can be refactored into a single method.",
+          "path": "spec/serializers/user_serializer_spec.rb",
+          "line": 69
+        }
+      ],
+      "matches": [],
+      "review_seconds": 370.6,
+      "review": {
+        "chunks": 5,
+        "failed_chunks": 0,
+        "omitted": 0
+      }
+    },
+    "grafana/grafana#94942": {
+      "title": "Advanced SQL Analytics Framework",
+      "candidates": 15,
+      "goldens": 2,
+      "judge_errors": 0,
+      "judge_complete": true,
+      "profiles": {
+        "strict": {
+          "tp": 2,
+          "fp": 8,
+          "fn": 0,
+          "precision": 0.2,
+          "recall": 1.0,
+          "f1": 0.33333333333333337
+        },
+        "core": {
+          "tp": 2,
+          "fp": 8,
+          "fn": 0,
+          "precision": 0.2,
+          "recall": 1.0,
+          "f1": 0.33333333333333337
+        },
+        "all": {
+          "tp": 2,
+          "fp": 8,
+          "fn": 0,
+          "precision": 0.2,
+          "recall": 1.0,
+          "f1": 0.33333333333333337
+        }
+      },
+      "candidate_list": [
+        {
+          "text": "[INFO/style] go.work.sum:312: Potential typo in package name. The package name 'github.com/JohnCGriffin/overflow' seems to be a typo and might not exist or should be replaced with the correct one.",
+          "path": "go.work.sum",
+          "line": 312
+        },
+        {
+          "text": "[INFO/style] go.work.sum:371: Potential typo in package name. The package names 'github.com/apache/thrift' appear to be repeated. It's possible there was an error during the commit and only one should be included.",
+          "path": "go.work.sum",
+          "line": 371
+        },
+        {
+          "text": "[INFO/style] go.work.sum:707: Potential typo in package name. The package name 'github.com/klauspost/asmfmt' seems to be a typo and might not exist or should be replaced with the correct one.",
+          "path": "go.work.sum",
+          "line": 707
+        },
+        {
+          "text": "[INFO/style] go.work.sum:755: Potential typo in package name. The package names 'github.com/minio/asm2plan9s' and 'github.com/minio/c2goasm' appear to be repeated. It's possible there was an error during the commit and only one should be included.",
+          "path": "go.work.sum",
+          "line": 755
+        },
+        {
+          "text": "[CRITICAL/correctness] pkg/expr/reader.go:194: Function enableSqlExpressions always returns false. The logic in the function is incorrect. It checks if a feature is disabled globally but then always returns false regardless of the result.",
+          "path": "pkg/expr/reader.go",
+          "line": 194
+        },
+        {
+          "text": "[INFO/security] pkg/expr/reader.go:130: Hardcoded logic to disable SQL expressions.. The function `enableSqlExpressions` hardcodedly returns false, which disables SQL expressions unconditionally. This may be a mistake if the intention was to check some feature flag or other condition.",
+          "path": "pkg/expr/reader.go",
+          "line": 130
+        },
+        {
+          "text": "[CRITICAL/style] pkg/expr/reader.go:194: Duplicated logic in enableSqlExpressions function. The function contains duplicate code that returns false regardless of the condition.",
+          "path": "pkg/expr/reader.go",
+          "line": 194
+        },
+        {
+          "text": "[INFO/correctness] pkg/expr/sql/db.go:12: Method 'TablesList' always returns an error.. The method 'TablesList' currently always returns a pre-defined error message without any logic to handle the input or perform actual work. This might be intentional for some reason, but it's worth noting that it doesn't allow for proper error handling in the calling code.",
+          "path": "pkg/expr/sql/db.go",
+          "line": 12
+        },
+        {
+          "text": "[INFO/correctness] pkg/expr/sql/db.go:16: Method 'RunCommands' always returns an error.. Similar to 'TablesList', the method 'RunCommands' also returns a pre-defined error message without any logic. This should be verified if it's intentional and whether proper error handling is needed in the calling code.",
+          "path": "pkg/expr/sql/db.go",
+          "line": 16
+        },
+        {
+          "text": "[INFO/correctness] pkg/expr/sql/db.go:21: Method 'QueryFramesInto' always returns an error.. The method 'QueryFramesInto' also returns a pre-defined error message without any logic. This should be verified if it's intentional and whether proper error handling is needed in the calling code.",
+          "path": "pkg/expr/sql/db.go",
+          "line": 21
+        },
+        {
+          "text": "[INFO/style] pkg/expr/sql/db.go:12: All methods in DB struct are not implemented.. The methods TablesList, RunCommands, QueryFramesInto should be implemented or marked as abstract to indicate they need to be filled in.",
+          "path": "pkg/expr/sql/db.go",
+          "line": 12
+        },
+        {
+          "text": "[INFO/performance] pkg/expr/sql/parser.go:23: Function 'NewInMemoryDB' not found in the provided context. The function 'NewInMemoryDB' is referenced but its implementation or import is missing.",
+          "path": "pkg/expr/sql/parser.go",
+          "line": 23
+        },
+        {
+          "text": "[INFO/style] pkg/expr/sql/parser.go:23: Functionality unchanged, minor refactoring suggested. The change replaces a direct import of 'github.com/scottlepp/go-duck/duck' with a potential alias or redeclaration of a function within the package. This could be unnecessary if 'NewInMemoryDB' is defined within the same package or imported elsewhere.",
+          "path": "pkg/expr/sql/parser.go",
+          "line": 23
+        },
+        {
+          "text": "[INFO/performance] pkg/expr/sql_command.go:96: Variable name changed from 'duckDB' to 'db'. The variable name change does not affect performance but improves readability by using a more generic term.",
+          "path": "pkg/expr/sql_command.go",
+          "line": 96
+        },
+        {
+          "text": "[INFO/style] pkg/expr/sql_command.go:96: Imports for 'sql' and 'github.com/scottlepp/go-duck/duck' are not consistently used.. The code switches between using 'duck.NewInMemoryDB()' and 'db.QueryFramesInto()', suggesting that one of the imports is unnecessary or incorrectly named.",
+          "path": "pkg/expr/sql_command.go",
+          "line": 96
+        }
+      ],
+      "matches": [
+        {
+          "golden": 0,
+          "candidate": 4,
+          "confidence": 0.99
+        },
+        {
+          "golden": 0,
+          "candidate": 5,
+          "confidence": 0.95
+        },
+        {
+          "golden": 0,
+          "candidate": 6,
+          "confidence": 0.9
+        },
+        {
+          "golden": 1,
+          "candidate": 7,
+          "confidence": 0.98
+        },
+        {
+          "golden": 1,
+          "candidate": 8,
+          "confidence": 0.98
+        },
+        {
+          "golden": 1,
+          "candidate": 9,
+          "confidence": 0.98
+        },
+        {
+          "golden": 1,
+          "candidate": 10,
+          "confidence": 0.95
+        }
+      ],
+      "review_seconds": 922.8,
+      "review": {
+        "chunks": 6,
+        "failed_chunks": 0,
+        "omitted": 0
+      }
+    },
+    "grafana/grafana#107534": {
+      "title": "Advanced Query Processing Architecture",
+      "candidates": 15,
+      "goldens": 1,
+      "judge_errors": 0,
+      "judge_complete": true,
+      "profiles": {
+        "strict": {
+          "tp": 0,
+          "fp": 15,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "core": {
+          "tp": 0,
+          "fp": 15,
+          "fn": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "all": {
+          "tp": 0,
+          "fp": 15,
+          "fn": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "candidate_list": [
+        {
+          "text": "[INFO/performance] public/app/plugins/datasource/loki/querySplitting.test.ts:75: Test case for query interpolation is added.. The test case adds functionality to check if queries are correctly interpolated before execution. This is a new feature and does not introduce any performance problems based on the provided code snippet alone.",
+          "path": "public/app/plugins/datasource/loki/querySplitting.test.ts",
+          "line": 75
+        },
+        {
+          "text": "[INFO/style] public/app/plugins/datasource/loki/querySplitting.test.ts:75: Test for query interpolation is overly complex.. The test covers a single scenario and could be simplified by extracting common logic into helper functions or using a more straightforward approach.",
+          "path": "public/app/plugins/datasource/loki/querySplitting.test.ts",
+          "line": 75
+        },
+        {
+          "text": "[CRITICAL/security] public/app/plugins/datasource/loki/querySplitting.ts:299: Potential SQL or command injection risk due to string-built queries. The `datasource.applyTemplateVariables` function may be used with user-provided input, which could lead to SQL or command injection if not properly sanitized.",
+          "path": "public/app/plugins/datasource/loki/querySplitting.ts",
+          "line": 299
+        },
+        {
+          "text": "[INFO/performance] public/app/plugins/datasource/loki/querySplitting.ts:296: Template variables applied multiple times. The `map` function is used here, which will apply the template variables to each query individually. This could be inefficient if `datasource.applyTemplateVariables` is computationally expensive.",
+          "path": "public/app/plugins/datasource/loki/querySplitting.ts",
+          "line": 296
+        },
+        {
+          "text": "[INFO/style] public/app/plugins/datasource/loki/querySplitting.ts:299: unnecessary mapping operation. The mapping operation is not adding any value as it does not modify the query object. It can be removed to simplify the code.",
+          "path": "public/app/plugins/datasource/loki/querySplitting.ts",
+          "line": 299
+        },
+        {
+          "text": "[INFO/correctness] public/app/plugins/datasource/loki/shardQuerySplitting.test.ts:86: Replace function is not used consistently.. The `replace` function is defined but only used in the new test case, while it's not utilized anywhere else in the file. This might indicate a potential oversight or confusion in how to use this function.",
+          "path": "public/app/plugins/datasource/loki/shardQuerySplitting.test.ts",
+          "line": 86
+        },
+        {
+          "text": "[INFO/correctness] public/app/plugins/datasource/loki/shardQuerySplitting.test.ts:173: The `applyTemplateVariables` function is called multiple times in a loop but only once in the test case.. It's unclear why `applyTemplateVariables` is being called five times when it was previously called once. This might indicate an unnecessary complexity or an error in logic.",
+          "path": "public/app/plugins/datasource/loki/shardQuerySplitting.test.ts",
+          "line": 173
+        },
+        {
+          "text": "[MINOR/performance] public/app/plugins/datasource/loki/shardQuerySplitting.test.ts:84: Repeats the same logic inside a loop unnecessarily.. The `applyTemplateVariables` function is called multiple times in the test cases, but the logic inside it remains the same. This could be refactored to avoid repetition.",
+          "path": "public/app/plugins/datasource/loki/shardQuerySplitting.test.ts",
+          "line": 84
+        },
+        {
+          "text": "[MAJOR/style] public/app/plugins/datasource/loki/shardQuerySplitting.test.ts:56: Refactored function name and parameter type for better clarity.. The original function `interpolateVariablesInQueries` was replaced with a more descriptive `applyTemplateVariables`, which improves readability and maintainability. Additionally, changing the parameter to `query: LokiQuery` makes it clear that only one query is being processed.",
+          "path": "public/app/plugins/datasource/loki/shardQuerySplitting.test.ts",
+          "line": 56
+        },
+        {
+          "text": "[MAJOR/style] public/app/plugins/datasource/loki/shardQuerySplitting.test.ts:94: Unnecessary function mocking in tests.. The `replace` and `getVariables` functions in the test are not used anywhere else in the codebase. Mocking these functions adds unnecessary complexity to the tests without providing any value for clarity or functionality.",
+          "path": "public/app/plugins/datasource/loki/shardQuerySplitting.test.ts",
+          "line": 94
+        },
+        {
+          "text": "[MAJOR/style] public/app/plugins/datasource/loki/shardQuerySplitting.test.ts:112: Redundant function mock for `applyTemplateVariables`.. The `applyTemplateVariables` function is already being mocked in a different test, and mocking it again here is unnecessary. This could lead to inconsistencies if the mock implementations differ between tests.",
+          "path": "public/app/plugins/datasource/loki/shardQuerySplitting.test.ts",
+          "line": 112
+        },
+        {
+          "text": "[MAJOR/correctness] public/app/plugins/datasource/loki/shardQuerySplitting.ts:52: Potential division by zero error in applyTemplateVariables call. The code applies template variables to the query without checking if the datasource or request.scopedVars are null or empty, which could lead to a division by zero error in applyTemplateVariables.",
+          "path": "public/app/plugins/datasource/loki/shardQuerySplitting.ts",
+          "line": 52
+        },
+        {
+          "text": "[MINOR/security] public/app/plugins/datasource/loki/shardQuerySplitting.ts:52: Potential SQL injection vulnerability. The code is using a string to build a query which could be vulnerable if the inputs are not properly sanitized.",
+          "path": "public/app/plugins/datasource/loki/shardQuerySplitting.ts",
+          "line": 52
+        },
+        {
+          "text": "[INFO/performance] public/app/plugins/datasource/loki/shardQuerySplitting.ts:49: Redundant filter operation. The filter operation is repeated unnecessarily after the variable interpolation.",
+          "path": "public/app/plugins/datasource/loki/shardQuerySplitting.ts",
+          "line": 49
+        },
+        {
+          "text": "[MINOR/style] public/app/plugins/datasource/loki/shardQuerySplitting.ts:49: Redundant filtering and mapping of queries.. The same query filtering logic appears twice, which can be simplified to avoid redundancy.",
+          "path": "public/app/plugins/datasource/loki/shardQuerySplitting.ts",
+          "line": 49
+        }
+      ],
+      "matches": [],
+      "review_seconds": 544.9,
+      "review": {
+        "chunks": 4,
+        "failed_chunks": 0,
+        "omitted": 0
+      }
+    },
+    "keycloak/keycloak#32918": {
+      "title": "Add caching support for IdentityProviderStorageProvider.getForLogin operations",
+      "candidates": 10,
+      "goldens": 2,
+      "judge_errors": 0,
+      "judge_complete": true,
+      "profiles": {
+        "strict": {
+          "tp": 0,
+          "fp": 10,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "core": {
+          "tp": 0,
+          "fp": 10,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "all": {
+          "tp": 0,
+          "fp": 10,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "candidate_list": [
+        {
+          "text": "[INFO/correctness] model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java:103: Potential null dereference. The variable `storedIdp` might be null, which could lead to a NullPointerException if used later without checking.",
+          "path": "model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java",
+          "line": 103
+        },
+        {
+          "text": "[MAJOR/performance] model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java:213: N+1 queries in getForLogin method. The method iterates over each IDP and retrieves it individually from the database, which can lead to N+1 queries where N is the number of IDPs.",
+          "path": "model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java",
+          "line": 213
+        },
+        {
+          "text": "[INFO/style] model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java:21: Unnecessary import of java.util.Objects. Objects class is not used in the file, which makes this import unnecessary.",
+          "path": "model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java",
+          "line": 21
+        },
+        {
+          "text": "[INFO/style] model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java:40: Static import of getLoginPredicate from LoginFilter class. Using static imports for utility methods can make the code harder to read and understand.",
+          "path": "model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java",
+          "line": 40
+        },
+        {
+          "text": "[MINOR/style] model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java:79: Overly long method name: cacheKeyForLogin. Method names should be concise and descriptive. This name is a bit too long for its purpose.",
+          "path": "model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java",
+          "line": 79
+        },
+        {
+          "text": "[MINOR/style] model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java:103: Duplicated code: registerIDPInvalidation in remove method and getForLogin method. The same logic is repeated in multiple places. This can be refactored into a separate method for better maintainability.",
+          "path": "model/infinispan/src/main/java/org/keycloak/models/cache/infinispan/idp/InfinispanIdentityProviderStorageProvider.java",
+          "line": 103
+        },
+        {
+          "text": "[INFO/performance] server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java:254: Boolean parsing is done in a loop.. The Boolean.parseBoolean call is repeated for each IdentityProviderModel, which could be inefficient if there are many providers.",
+          "path": "server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java",
+          "line": 254
+        },
+        {
+          "text": "[MINOR/style] server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java:254: Duplicated logic in predicate construction. The same condition is checked twice: `idp.getOrganizationId() == null || Boolean.parseBoolean(idp.getConfig().get(OrganizationModel.BROKER_PUBLIC))`. This can be simplified to avoid redundancy.",
+          "path": "server-spi/src/main/java/org/keycloak/models/IdentityProviderStorageProvider.java",
+          "line": 254
+        },
+        {
+          "text": "[INFO/performance] services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java:75: Redundant isEnabled check in filter. The 'isEnabled' check is repeated for the same condition, which is unnecessary.",
+          "path": "services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java",
+          "line": 75
+        },
+        {
+          "text": "[MINOR/style] services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java:75: Duplicated logic for checking if an IDP is enabled. The same code to check if the IDP is enabled appears twice in the function. This can be refactored into a separate method for better readability and maintainability.",
+          "path": "services/src/main/java/org/keycloak/organization/forms/login/freemarker/model/OrganizationAwareIdentityProviderBean.java",
+          "line": 75
+        }
+      ],
+      "matches": [],
+      "review_seconds": 1161.4,
+      "review": {
+        "chunks": 4,
+        "failed_chunks": 0,
+        "omitted": 0
+      }
+    },
+    "keycloak/keycloak#36882": {
+      "title": "Add rolling-updates feature flag and compatibility framework",
+      "candidates": 31,
+      "goldens": 2,
+      "judge_errors": 0,
+      "judge_complete": true,
+      "profiles": {
+        "strict": {
+          "tp": 0,
+          "fp": 31,
+          "fn": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "core": {
+          "tp": 0,
+          "fp": 31,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "all": {
+          "tp": 0,
+          "fp": 31,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "candidate_list": [
+        {
+          "text": "[INFO/style] common/src/main/java/org/keycloak/common/Profile.java:134: Potential duplication of enum entries. The addition of ROLLING_UPDATES has a similar format to IPA_TUURA_FEDERATION, which might indicate redundant code or confusion.",
+          "path": "common/src/main/java/org/keycloak/common/Profile.java",
+          "line": 134
+        },
+        {
+          "text": "[INFO/correctness] docs/guides/operator/advanced-configuration.adoc:475: Unnecessary empty line after features section. There is an unnecessary empty line after the features section, which might be confusing.",
+          "path": "docs/guides/operator/advanced-configuration.adoc",
+          "line": 475
+        },
+        {
+          "text": "[INFO/correctness] docs/guides/operator/advanced-configuration.adoc:479: Redundant comment on update strategy. The comment 'Enable preview feature `rolling-updates`.' is redundant as it's already clear from the previous line.",
+          "path": "docs/guides/operator/advanced-configuration.adoc",
+          "line": 479
+        },
+        {
+          "text": "[INFO/security] docs/guides/operator/advanced-configuration.adoc:476: Hard-coded feature name in the example configuration.. The feature name 'rolling-updates' is hard-coded, which can lead to maintenance and security issues if the name changes or needs to be updated.",
+          "path": "docs/guides/operator/advanced-configuration.adoc",
+          "line": 476
+        },
+        {
+          "text": "[MINOR/performance] docs/guides/operator/advanced-configuration.adoc:476: Redundant feature configuration and comment. The 'rolling-updates' feature is set twice and commented out, which can be confusing and unnecessary.",
+          "path": "docs/guides/operator/advanced-configuration.adoc",
+          "line": 476
+        },
+        {
+          "text": "[INFO/style] docs/guides/operator/advanced-configuration.adoc:446: The addition of a warning about the `rolling-updates` feature is clear but could be more descriptive.. A brief description or example use case would make it easier for users to understand why this feature is necessary and when they should enable it.",
+          "path": "docs/guides/operator/advanced-configuration.adoc",
+          "line": 446
+        },
+        {
+          "text": "[MINOR/style] docs/guides/operator/advanced-configuration.adoc:475: The `features` field is added with a single enabled feature, but there is no comment explaining what it does.. Adding a brief explanation or reference to the feature documentation would improve clarity for users.",
+          "path": "docs/guides/operator/advanced-configuration.adoc",
+          "line": 475
+        },
+        {
+          "text": "[MINOR/style] docs/guides/operator/advanced-configuration.adoc:479: The comment for `strategy` is duplicated, which could be removed to avoid redundancy.. Consistent and minimal commenting can help maintain the readability of the document.",
+          "path": "docs/guides/operator/advanced-configuration.adoc",
+          "line": 479
+        },
+        {
+          "text": "[INFO/security] docs/guides/server/update-compatibility.adoc:12: Possible SQL Injection Risk in Text Content. The text mentions 'commands' that could be interpreted as SQL commands, though it's not directly executable. However, this phrasing should be reviewed for any hidden risks.",
+          "path": "docs/guides/server/update-compatibility.adoc",
+          "line": 12
+        },
+        {
+          "text": "[INFO/security] docs/guides/server/update-compatibility.adoc:132: Possible SQL Injection Risk in Text Content. The text mentions 'commands' that could be interpreted as SQL commands, though it's not directly executable. However, this phrasing should be reviewed for any hidden risks.",
+          "path": "docs/guides/server/update-compatibility.adoc",
+          "line": 132
+        },
+        {
+          "text": "[INFO/performance] docs/guides/server/update-compatibility.adoc:131: Repetition of the same text in multiple lines.. The same message about a rolling upgrade not being possible is repeated three times, which could be simplified or consolidated into a single instance.",
+          "path": "docs/guides/server/update-compatibility.adoc",
+          "line": 131
+        },
+        {
+          "text": "[MINOR/style] docs/guides/server/update-compatibility.adoc:131: Duplicate content. The same information is repeated in lines 129-130 and 132-134.",
+          "path": "docs/guides/server/update-compatibility.adoc",
+          "line": 131
+        },
+        {
+          "text": "[INFO/correctness] docs/guides/templates/kc.adoc:53: Command line parameter '--features=rolling-updates' is added without context. Adding a new command line parameter without understanding its purpose or impact could lead to unintended behavior.",
+          "path": "docs/guides/templates/kc.adoc",
+          "line": 53
+        },
+        {
+          "text": "[INFO/security] docs/guides/templates/kc.adoc:53: Command injection risk in script invocation. The command line includes a parameterized string which could be used for command injection if ${parameters} contains user-supplied input.",
+          "path": "docs/guides/templates/kc.adoc",
+          "line": 53
+        },
+        {
+          "text": "[INFO/performance] docs/guides/templates/kc.adoc:53: --features=rolling-updates added to command line. This parameter does not appear to be necessary for the basic functionality described. Adding unnecessary parameters can increase the complexity of the code and potentially introduce unintended side effects.",
+          "path": "docs/guides/templates/kc.adoc",
+          "line": 53
+        },
+        {
+          "text": "[MINOR/style] docs/guides/templates/kc.adoc:53: Duplicated logic. The same command is repeated with the addition of a new flag which does not change its original behavior.",
+          "path": "docs/guides/templates/kc.adoc",
+          "line": 53
+        },
+        {
+          "text": "[INFO/correctness] operator/scripts/Dockerfile-custom-image:5: Added feature flag '--features=rolling-updates'. This change adds a new feature flag to the Docker build command. Ensure this feature is necessary and safe for production use.",
+          "path": "operator/scripts/Dockerfile-custom-image",
+          "line": 5
+        },
+        {
+          "text": "[MINOR/correctness] operator/src/test/java/org/keycloak/operator/testsuite/integration/UpgradeTest.java:112: Redundant setFeatureSpec call. The setFeatureSpec method is called twice, once in the if condition and once outside of it. The second call will overwrite the changes made by the first call.",
+          "path": "operator/src/test/java/org/keycloak/operator/testsuite/integration/UpgradeTest.java",
+          "line": 112
+        },
+        {
+          "text": "[MINOR/performance] operator/src/test/java/org/keycloak/operator/testsuite/integration/UpgradeTest.java:110: Redundant set calls for updateSpec and featureSpec.. The updateSpec is being set twice, once before checking if it's null, and again later. The featureSpec is also being set after checking if it's null.",
+          "path": "operator/src/test/java/org/keycloak/operator/testsuite/integration/UpgradeTest.java",
+          "line": 110
+        },
+        {
+          "text": "[MINOR/performance] operator/src/test/java/org/keycloak/operator/testsuite/integration/UpgradeTest.java:115: Directly accessing and modifying featureSpec.. The code directly accesses and modifies the featureSpec without checking if it's null first, which could lead to NullPointerException.",
+          "path": "operator/src/test/java/org/keycloak/operator/testsuite/integration/UpgradeTest.java",
+          "line": 115
+        },
+        {
+          "text": "[INFO/style] operator/src/test/java/org/keycloak/operator/testsuite/integration/UpgradeTest.java:110: Redundant import statements.. The same classes are imported multiple times unnecessarily.",
+          "path": "operator/src/test/java/org/keycloak/operator/testsuite/integration/UpgradeTest.java",
+          "line": 110
+        },
+        {
+          "text": "[INFO/style] operator/src/test/java/org/keycloak/operator/testsuite/integration/UpgradeTest.java:115: Redundant method call.. The same method is called twice unnecessarily.",
+          "path": "operator/src/test/java/org/keycloak/operator/testsuite/integration/UpgradeTest.java",
+          "line": 115
+        },
+        {
+          "text": "[INFO/style] quarkus/runtime/src/main/java/org/keycloak/quarkus/runtime/cli/command/AbstractUpdatesCommand.java:83: The method 'printFeatureDisabled' has unclear naming.. The name suggests it prints a warning about a disabled feature, but the error message indicates it's about rolling updates not being enabled. Consider renaming to match the description of the preview feature.",
+          "path": "quarkus/runtime/src/main/java/org/keycloak/quarkus/runtime/cli/command/AbstractUpdatesCommand.java",
+          "line": 83
+        },
+        {
+          "text": "[INFO/performance] quarkus/runtime/src/main/java/org/keycloak/quarkus/runtime/cli/command/UpdateCompatibilityCheck.java:46: Feature check logic added at the beginning of the run method.. This change adds an early exit if a feature is disabled, which can improve performance by avoiding unnecessary work. It does not introduce any algorithmic complexity or memory issues.",
+          "path": "quarkus/runtime/src/main/java/org/keycloak/quarkus/runtime/cli/command/UpdateCompatibilityCheck.java",
+          "line": 46
+        },
+        {
+          "text": "[MINOR/style] quarkus/runtime/src/main/java/org/keycloak/quarkus/runtime/cli/command/UpdateCompatibilityCheck.java:46: Redundant return statement in method. The return statement is unnecessary after setting the exit code and printing a message.",
+          "path": "quarkus/runtime/src/main/java/org/keycloak/quarkus/runtime/cli/command/UpdateCompatibilityCheck.java",
+          "line": 46
+        },
+        {
+          "text": "[INFO/correctness] quarkus/runtime/src/main/java/org/keycloak/quarkus/runtime/cli/command/UpdateCompatibilityMetadata.java:46: Unnecessary return statement after printing feature disabled message. The method will already exit at `picocli.exit(CompatibilityResult.FEATURE_DISABLED);`, so an additional return statement is unnecessary.",
+          "path": "quarkus/runtime/src/main/java/org/keycloak/quarkus/runtime/cli/command/UpdateCompatibilityMetadata.java",
+          "line": 46
+        },
+        {
+          "text": "[MINOR/performance] quarkus/runtime/src/main/java/org/keycloak/quarkus/runtime/cli/command/UpdateCompatibilityMetadata.java:46: Feature check inside loop or conditionally executed code. The feature check is done within a conditional block, which could be repeated unnecessarily if the feature state does not change during execution.",
+          "path": "quarkus/runtime/src/main/java/org/keycloak/quarkus/runtime/cli/command/UpdateCompatibilityMetadata.java",
+          "line": 46
+        },
+        {
+          "text": "[MINOR/style] quarkus/runtime/src/main/java/org/keycloak/quarkus/runtime/cli/command/UpdateCompatibilityMetadata.java:46: Redundant return statement after exit call. The function calls picocli.exit() and returns immediately, so the redundant return is unnecessary.",
+          "path": "quarkus/runtime/src/main/java/org/keycloak/quarkus/runtime/cli/command/UpdateCompatibilityMetadata.java",
+          "line": 46
+        },
+        {
+          "text": "[CRITICAL/correctness] quarkus/runtime/src/main/java/org/keycloak/quarkus/runtime/compatibility/CompatibilityResult.java:34: Duplicate definition of RECREATE_UPGRADE_EXIT_CODE. The value 3 is assigned to both RECREATE_UPGRADE_EXIT_CODE and FEATURE_DISABLED, which could lead to confusion and potential bugs.",
+          "path": "quarkus/runtime/src/main/java/org/keycloak/quarkus/runtime/compatibility/CompatibilityResult.java",
+          "line": 34
+        },
+        {
+          "text": "[INFO/performance] quarkus/runtime/src/main/java/org/keycloak/quarkus/runtime/compatibility/CompatibilityResult.java:31: New constants added without explanation. The new constants are not explained in the code or comments, which may cause confusion for future maintainers.",
+          "path": "quarkus/runtime/src/main/java/org/keycloak/quarkus/runtime/compatibility/CompatibilityResult.java",
+          "line": 31
+        },
+        {
+          "text": "[MINOR/style] quarkus/runtime/src/main/java/org/keycloak/quarkus/runtime/compatibility/CompatibilityResult.java:34: Magic numbers are used for exit codes. Using magic numbers can make the code harder to understand and maintain. It's better to define these constants with meaningful names.",
+          "path": "quarkus/runtime/src/main/java/org/keycloak/quarkus/runtime/compatibility/CompatibilityResult.java",
+          "line": 34
+        }
+      ],
+      "matches": [],
+      "review_seconds": 749.6,
+      "review": {
+        "chunks": 10,
+        "failed_chunks": 0,
+        "omitted": 0
+      }
+    },
+    "getsentry/sentry#80528": {
+      "title": "ref(crons): Reorganize incident creation / issue occurrence logic",
+      "candidates": 17,
+      "goldens": 2,
+      "judge_errors": 0,
+      "judge_complete": true,
+      "profiles": {
+        "strict": {
+          "tp": 0,
+          "fp": 17,
+          "fn": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "core": {
+          "tp": 0,
+          "fp": 17,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "all": {
+          "tp": 0,
+          "fp": 17,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "candidate_list": [
+        {
+          "text": "[MINOR/correctness] src/sentry/monitors/logic/incident_occurrence.py:139: Potential off-by-one error in checkin status counting.. The code checks if the sum of status counts is equal to 1, but it should be checking if there's exactly one non-zero count.",
+          "path": "src/sentry/monitors/logic/incident_occurrence.py",
+          "line": 139
+        },
+        {
+          "text": "[MINOR/performance] src/sentry/monitors/logic/incident_occurrence.py:138: List comprehension inside function call can be inefficient. The list comprehension inside the Counter constructor is creating an intermediate list that could be avoided by using a generator expression.",
+          "path": "src/sentry/monitors/logic/incident_occurrence.py",
+          "line": 138
+        },
+        {
+          "text": "[INFO/style] src/sentry/monitors/logic/incident_occurrence.py:28: Function parameters have inconsistent naming conventions.. The function `create_incident_occurrence` has two parameters named `failed_checkins` and `failed_checkin`, which could be confusing.",
+          "path": "src/sentry/monitors/logic/incident_occurrence.py",
+          "line": 28
+        },
+        {
+          "text": "[CRITICAL/correctness] src/sentry/monitors/logic/incidents.py:14: Potential division by zero when calculating failure issue threshold.. The code attempts to calculate the failure issue threshold using a list comprehension, but it does not handle cases where the previous_checkins list is empty or None. This could lead to a division by zero error if the logic depends on a non-zero length of previous_checkins.",
+          "path": "src/sentry/monitors/logic/incidents.py",
+          "line": 14
+        },
+        {
+          "text": "[CRITICAL/correctness] src/sentry/monitors/logic/incidents.py:47: Possible off-by-one error when slicing previous_checkins.. The code slices the previous_checkins list using `previous_checkins[:failure_issue_threshold]`. If failure_issue_threshold is equal to the length of previous_checkins, this will result in an empty slice. The logic should be reviewed to ensure that this does not lead to unintended behavior.",
+          "path": "src/sentry/monitors/logic/incidents.py",
+          "line": 47
+        },
+        {
+          "text": "[INFO/correctness] src/sentry/monitors/logic/incidents.py:86: Consider adding a docstring for the try_incident_threshold function.. The function does not have a docstring, which can make it harder for other developers to understand its purpose and usage. Adding a clear docstring would improve code readability and maintainability.",
+          "path": "src/sentry/monitors/logic/incidents.py",
+          "line": 86
+        },
+        {
+          "text": "[MAJOR/security] src/sentry/monitors/logic/incidents.py:40: SQL Injection Vulnerability in MonitorCheckIn Query. The query uses string concatenation to build the SQL query, which can lead to SQL injection if `failure_issue_threshold` is influenced by user input.",
+          "path": "src/sentry/monitors/logic/incidents.py",
+          "line": 40
+        },
+        {
+          "text": "[MAJOR/performance] src/sentry/monitors/logic/incidents.py:37: Filtering and ordering of MonitorCheckIn objects in a loop.. The filtering and ordering of MonitorCheckIn objects inside the loop results in repeated database queries for each iteration, leading to O(n^2) complexity.",
+          "path": "src/sentry/monitors/logic/incidents.py",
+          "line": 37
+        },
+        {
+          "text": "[MINOR/performance] src/sentry/monitors/logic/incidents.py:76: Redundant assignment of previous_checkins.. The same list is assigned to 'previous_checkins' twice, which is unnecessary and can be optimized.",
+          "path": "src/sentry/monitors/logic/incidents.py",
+          "line": 76
+        },
+        {
+          "text": "[INFO/style] src/sentry/monitors/logic/incidents.py:30: List comprehension can be used instead of cast and slicing for previous_checkins.. Using list comprehension directly on the queryset can simplify the code and potentially improve performance.",
+          "path": "src/sentry/monitors/logic/incidents.py",
+          "line": 30
+        },
+        {
+          "text": "[INFO/style] src/sentry/monitors/logic/incidents.py:61: Consider adding a docstring to explain the purpose of this block of code.. A well-written docstring can help other developers understand the function's purpose and usage.",
+          "path": "src/sentry/monitors/logic/incidents.py",
+          "line": 61
+        },
+        {
+          "text": "[INFO/style] src/sentry/monitors/logic/incidents.py:93: Consider breaking down this function into smaller, more focused functions.. Smaller functions can improve readability and maintainability of the code.",
+          "path": "src/sentry/monitors/logic/incidents.py",
+          "line": 93
+        },
+        {
+          "text": "[INFO/security] src/sentry/monitors/logic/mark_failed.py:4: Imports are modified. The imports were reduced and some types removed. This change alone does not introduce new security issues.",
+          "path": "src/sentry/monitors/logic/mark_failed.py",
+          "line": 4
+        },
+        {
+          "text": "[INFO/security] src/sentry/monitors/logic/mark_failed.py:8: New imports added. The addition of new imports from `sentry.monitors.logic.incidents` might require review to ensure they do not introduce security vulnerabilities.",
+          "path": "src/sentry/monitors/logic/mark_failed.py",
+          "line": 8
+        },
+        {
+          "text": "[INFO/security] src/sentry/monitors/logic/mark_failed.py:79: Function signature modified. The function `mark_failed` now directly returns the result of `try_incident_threshold`. This change alone does not introduce new security issues.",
+          "path": "src/sentry/monitors/logic/mark_failed.py",
+          "line": 79
+        },
+        {
+          "text": "[MINOR/style] src/sentry/monitors/logic/mark_failed.py:79: Function name could be more descriptive. The function `mark_failed` is quite long and complex. Renaming it to something that clearly describes its purpose, such as `handle_monitor_failure`, might improve readability.",
+          "path": "src/sentry/monitors/logic/mark_failed.py",
+          "line": 79
+        },
+        {
+          "text": "[INFO/style] src/sentry/monitors/types.py:105: Empty class definition with docstring and no implementation.. The 'SimpleCheckIn' class is defined but not used or implemented, which could be dead code.",
+          "path": "src/sentry/monitors/types.py",
+          "line": 105
+        }
+      ],
+      "matches": [],
+      "review_seconds": 780.6,
+      "review": {
+        "chunks": 4,
+        "failed_chunks": 0,
+        "omitted": 0
+      }
+    },
+    "getsentry/sentry#95633": {
+      "title": "feat(uptime): Add ability to use queues to manage parallelism",
+      "candidates": 10,
+      "goldens": 2,
+      "judge_errors": 0,
+      "judge_complete": true,
+      "profiles": {
+        "strict": {
+          "tp": 0,
+          "fp": 10,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "core": {
+          "tp": 0,
+          "fp": 10,
+          "fn": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "all": {
+          "tp": 0,
+          "fp": 10,
+          "fn": 2,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      },
+      "candidate_list": [
+        {
+          "text": "[INFO/correctness] src/sentry/consumers/__init__.py:121: New option 'thread-queue-parallel' added without handling logic.. Adding a new click.Choice option does not automatically handle any logic that may depend on it. This can lead to potential errors if the new mode is used but no corresponding processing logic has been implemented.",
+          "path": "src/sentry/consumers/__init__.py",
+          "line": 121
+        },
+        {
+          "text": "[MINOR/style] src/sentry/consumers/__init__.py:121: Duplicated option in help message. The help message for the '--max-workers' option is redundant and could be simplified.",
+          "path": "src/sentry/consumers/__init__.py",
+          "line": 121
+        },
+        {
+          "text": "[MINOR/style] src/sentry/consumers/__init__.py:141: Duplicated option in help message. The help message for the '--max-workers' option is redundant and could be simplified.",
+          "path": "src/sentry/consumers/__init__.py",
+          "line": 141
+        },
+        {
+          "text": "[INFO/performance] src/sentry/remote_subscriptions/consumers/result_consumer.py:108: Mode 'thread-queue-parallel' not handled in __init__ method.. The constructor initializes only 'multiprocessing_pool' and 'queue_pool' for specific modes but does not handle the new mode 'thread-queue-parallel'. This might lead to unexpected behavior if this mode is used.",
+          "path": "src/sentry/remote_subscriptions/consumers/result_consumer.py",
+          "line": 108
+        },
+        {
+          "text": "[INFO/performance] src/sentry/remote_subscriptions/consumers/result_consumer.py:183: Shutdown method does not reset 'queue_pool'.. The shutdown method resets the 'multiprocessing_pool' but does not reset the 'queue_pool', which might lead to resource leaks.",
+          "path": "src/sentry/remote_subscriptions/consumers/result_consumer.py",
+          "line": 183
+        },
+        {
+          "text": "[INFO/performance] src/sentry/remote_subscriptions/consumers/result_consumer.py:244: Worker creation for 'thread-queue-parallel' mode is not optimized.. The worker creation method for 'thread-queue-parallel' mode is straightforward but does not optimize resource allocation or reuse, which might lead to inefficiencies.",
+          "path": "src/sentry/remote_subscriptions/consumers/result_consumer.py",
+          "line": 244
+        },
+        {
+          "text": "[MINOR/style] src/sentry/remote_subscriptions/consumers/result_consumer.py:108: Redundant assignment of 'mode'. The value of 'mode' is set twice, once during initialization and once again within the constructor. This can be simplified.",
+          "path": "src/sentry/remote_subscriptions/consumers/result_consumer.py",
+          "line": 108
+        },
+        {
+          "text": "[INFO/performance] tests/sentry/uptime/consumers/test_results_consumer.py:2103: Redundant call to time.sleep(0.1). The loop continues until a condition is met, and it checks the condition every 0.1 seconds. A smaller sleep duration could be sufficient.",
+          "path": "tests/sentry/uptime/consumers/test_results_consumer.py",
+          "line": 2103
+        },
+        {
+          "text": "[INFO/performance] tests/sentry/uptime/consumers/test_results_consumer.py:2102: Potential busy-waiting in the loop. The loop does not release the CPU while waiting, which can lead to increased CPU usage.",
+          "path": "tests/sentry/uptime/consumers/test_results_consumer.py",
+          "line": 2102
+        },
+        {
+          "text": "[INFO/style] tests/sentry/uptime/consumers/test_results_consumer.py:2145: Unnecessary exception handling in finally block. The except block is too broad and does nothing with the caught exceptions. This can hide issues during topic deletion.",
+          "path": "tests/sentry/uptime/consumers/test_results_consumer.py",
+          "line": 2145
+        }
+      ],
+      "matches": [],
+      "review_seconds": 2663.9,
+      "review": {
+        "chunks": 7,
+        "failed_chunks": 3,
+        "omitted": 0
+      }
+    }
+  }
+}
