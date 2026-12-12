@@ -3,8 +3,8 @@
 import pytest
 
 from pr_review.core.settings import Settings
-from pr_review.runner.install import ECOSYSTEM_HOSTS, allowlist, parse_index_url
-from pr_review.runner.sandbox import SandboxError
+from pr_review.sandbox.install import ECOSYSTEM_HOSTS, allowlist, parse_index_url
+from pr_review.sandbox.sandbox import SandboxError
 
 REQ = {
     "github_app_id": 1,

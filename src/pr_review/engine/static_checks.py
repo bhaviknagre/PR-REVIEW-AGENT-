@@ -11,9 +11,9 @@ from collections.abc import Sequence
 
 from pr_review.core.redaction import _PATTERNS, _entropy
 from pr_review.core.repo_config import SEVERITY_ORDER, RepoConfig, Severity
-from pr_review.parsers.chunker import chunk_diff
-from pr_review.parsers.lint import LintResult
-from pr_review.review.models import Finding
+from pr_review.engine.chunker import chunk_diff
+from pr_review.engine.models import Finding
+from pr_review.signals.lint import LintResult
 
 MAX_LINE = 2000  # bounded scan: longer lines are truncated before any regex runs
 _SECRET_TYPES = (

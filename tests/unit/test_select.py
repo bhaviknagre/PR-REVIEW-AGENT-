@@ -11,7 +11,7 @@ import docker
 import pytest
 
 from pr_review.core.repo_config import RepoConfig
-from pr_review.runner.commands import (
+from pr_review.sandbox.commands import (
     CommandError,
     build_command,
     cargo_command,
@@ -20,10 +20,10 @@ from pr_review.runner.commands import (
     pytest_command,
     validate_argv,
 )
-from pr_review.runner.detect import Language, Project
-from pr_review.runner.install import install_deps
-from pr_review.runner.sandbox import LABEL, SandboxResult
-from pr_review.runner.select import (
+from pr_review.sandbox.detect import Language, Project
+from pr_review.sandbox.install import install_deps
+from pr_review.sandbox.sandbox import LABEL, SandboxResult
+from pr_review.sandbox.select import (
     changed_paths,
     notice_for,
     plan_tests,

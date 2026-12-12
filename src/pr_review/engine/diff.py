@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
-from pr_review.parsers.tests import rel_path
+from pr_review.signals.tests import rel_path
 
 MAX_FILES = 3000
 Status = Literal["added", "modified", "deleted", "renamed"]

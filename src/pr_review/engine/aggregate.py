@@ -17,16 +17,16 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from pr_review.core.repo_config import SEVERITY_ORDER, Category, RepoConfig, Severity
-from pr_review.llm.guard import check_output
-from pr_review.parsers.chunker import Chunk, ChunkPlan, Skip
-from pr_review.review.correlate import (
+from pr_review.engine.chunker import Chunk, ChunkPlan, Skip
+from pr_review.engine.correlate import (
     DETERMINISTIC,
     CorrelatedFinding,
     Correlation,
     UnmatchedTest,
     _confidence,
 )
-from pr_review.review.models import FailedCategory, FailedChunk, Finding
+from pr_review.engine.models import FailedCategory, FailedChunk, Finding
+from pr_review.llm.guard import check_output
 
 log = logging.getLogger(__name__)
 MIN_CONFIDENCE = 0.4  # effective confidence (defaulted ones are discounted by correlate's factor)

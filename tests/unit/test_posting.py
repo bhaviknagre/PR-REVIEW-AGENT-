@@ -19,6 +19,7 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
+from pr_review.engine.aggregate import Counts, InlineComment, ReviewPlan
 from pr_review.github.auth import API, GitHubAppAuth, Unavailable
 from pr_review.github.base import PullRequestRef
 from pr_review.github.client import GitHubClient, RateLimited
@@ -29,7 +30,6 @@ from pr_review.github.posting import (
     Skipped,
     marker,
 )
-from pr_review.review.aggregate import Counts, InlineComment, ReviewPlan
 
 ENV_FILE = Path(os.environ.get("PR_REVIEW_GH_TEST_ENV", "~/.config/pr-review-agent/env.test"))
 ENV_FILE = ENV_FILE.expanduser()

@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 
 from pr_review.core.repo_config import RepoConfig
-from pr_review.parsers.lint import LintResult, parse_ruff
-from pr_review.review.static_checks import merge_lint, scan_diff, static_findings
+from pr_review.engine.static_checks import merge_lint, scan_diff, static_findings
+from pr_review.signals.lint import LintResult, parse_ruff
 
 
 def _git(repo: Path, *args: str) -> str:

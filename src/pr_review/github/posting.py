@@ -17,6 +17,8 @@ from typing import Any, Literal, Protocol
 import httpx
 
 from pr_review.core.redaction import redact
+from pr_review.engine.aggregate import InlineComment, ReviewPlan
+from pr_review.engine.summary import esc
 from pr_review.github.auth import (
     API,
     Forbidden,
@@ -35,8 +37,6 @@ from pr_review.github.client import (
     GitHubClient,
     RateLimited,
 )
-from pr_review.review.aggregate import InlineComment, ReviewPlan
-from pr_review.review.summary import esc
 
 MAX_BODY = 60_000  # GitHub rejects review and comment bodies above 65,536 characters
 _ATTEMPTS = 3

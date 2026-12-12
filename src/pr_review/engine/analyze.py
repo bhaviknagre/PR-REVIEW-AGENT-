@@ -16,10 +16,10 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from pr_review.core.redaction import redact
 from pr_review.core.repo_config import SEVERITY_ORDER, Category, Severity
+from pr_review.engine.chunker import Chunk
+from pr_review.engine.models import FailedCategory, FailedChunk, Finding, FindingSet
 from pr_review.llm.guard import check_output, guard_messages, record_guard
 from pr_review.llm.provider import Provider
-from pr_review.parsers.chunker import Chunk
-from pr_review.review.models import FailedCategory, FailedChunk, Finding, FindingSet
 from pr_review.store.events import EventRepository
 
 PROMPT_VERSION = "v1"

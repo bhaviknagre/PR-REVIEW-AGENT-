@@ -10,10 +10,10 @@ import re
 from collections.abc import Sequence
 
 from pr_review.core.repo_config import SEVERITY_ORDER, Severity
-from pr_review.parsers.chunker import Chunk
-from pr_review.parsers.coverage import CoverageResult
-from pr_review.parsers.tests import TestRunResult
-from pr_review.review.aggregate import ReviewPlan, SummaryItem
+from pr_review.engine.aggregate import ReviewPlan, SummaryItem
+from pr_review.engine.chunker import Chunk
+from pr_review.signals.coverage import CoverageResult
+from pr_review.signals.tests import TestRunResult
 
 MAX_CHARS = 60_000
 _RESERVE = 600  # room for closing a `<details>` and the truncation note

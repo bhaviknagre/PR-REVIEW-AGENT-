@@ -29,7 +29,7 @@ from docker.models.containers import Container
 from docker.types import Ulimit
 
 from pr_review.core.redaction import redact
-from pr_review.runner.workspace import _size
+from pr_review.git.workspace import _size
 
 LABEL = "pr-review.sandbox"
 UID = "65534:65534"

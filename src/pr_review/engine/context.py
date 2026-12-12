@@ -21,8 +21,8 @@ import tree_sitter_rust
 import tree_sitter_typescript
 
 from pr_review.core.redaction import redact
-from pr_review.parsers.chunker import DEFAULT_BUDGET, Chunk, TokenCounter, estimate_tokens
-from pr_review.runner.workspace import Workspace
+from pr_review.engine.chunker import DEFAULT_BUDGET, Chunk, TokenCounter, estimate_tokens
+from pr_review.git.workspace import Workspace
 
 log = logging.getLogger(__name__)
 

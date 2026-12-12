@@ -18,7 +18,9 @@ from sqlalchemy.pool import StaticPool
 
 from pr_review.core import redaction
 from pr_review.core.settings import Settings
-from pr_review.llm.analyze import MAX_ATTEMPTS, _parse, analyze_chunk, build_messages
+from pr_review.engine.analyze import MAX_ATTEMPTS, _parse, analyze_chunk, build_messages
+from pr_review.engine.chunker import chunk_diff
+from pr_review.engine.models import FailedChunk, Finding, FindingSet
 from pr_review.llm.guard import (
     GuardError,
     check_output,
@@ -27,8 +29,6 @@ from pr_review.llm.guard import (
     scan_untrusted,
 )
 from pr_review.llm.provider import Provider
-from pr_review.parsers.chunker import chunk_diff
-from pr_review.review.models import FailedChunk, Finding, FindingSet
 from pr_review.store.events import DecisionV1, EventRepository
 from pr_review.store.models import Base
 from pr_review.store.repositories import JobRepository

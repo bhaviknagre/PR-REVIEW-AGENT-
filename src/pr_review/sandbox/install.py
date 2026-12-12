@@ -33,7 +33,8 @@ import requests
 from docker.models.containers import Container
 from docker.types import Ulimit
 
-from pr_review.runner.sandbox import (
+from pr_review.git.workspace import _size
+from pr_review.sandbox.sandbox import (
     LABEL,
     UID,
     WORKDIR,
@@ -44,7 +45,6 @@ from pr_review.runner.sandbox import (
     _read_stream,
     _text,
 )
-from pr_review.runner.workspace import _size
 
 ECOSYSTEM_HOSTS: dict[str, tuple[str, ...]] = {
     "pip": ("pypi.org", "files.pythonhosted.org"),

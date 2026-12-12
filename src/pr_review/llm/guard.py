@@ -20,8 +20,8 @@ from dataclasses import dataclass
 from typing import NamedTuple
 
 from pr_review.core.redaction import MASK, redact
-from pr_review.parsers.chunker import Chunk
-from pr_review.review.models import Finding
+from pr_review.engine.chunker import Chunk
+from pr_review.engine.models import Finding
 from pr_review.store.events import DecisionV1, EventRepository
 
 log = logging.getLogger(__name__)

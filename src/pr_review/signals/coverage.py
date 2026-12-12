@@ -6,7 +6,7 @@ from collections.abc import Iterable
 
 from pydantic import BaseModel, ConfigDict
 
-from pr_review.parsers.tests import (
+from pr_review.signals.tests import (
     SCHEMA_VERSION,
     ParseError,
     _as_dict,

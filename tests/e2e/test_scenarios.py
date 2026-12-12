@@ -4,7 +4,7 @@ finding is really produced by the static scan, and the clean change produces non
 import pytest
 from scenarios import all_ids, load, load_all
 
-from pr_review.review.static_checks import scan_diff
+from pr_review.engine.static_checks import scan_diff
 
 
 def _diff(files: dict[str, str]) -> str:

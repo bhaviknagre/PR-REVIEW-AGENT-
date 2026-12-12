@@ -208,8 +208,8 @@ To run the services from source instead of Compose, start Postgres and Redis, se
 
 ```sh
 uv run alembic upgrade head
-uv run uvicorn pr_review.api.app:create_app --factory --port 8000
-uv run arq pr_review.pipeline.queue.WorkerSettings
+uv run uvicorn pr_review.web.app:create_app --factory --port 8000
+uv run arq pr_review.jobs.queue.WorkerSettings
 ```
 
 ## Deployment
@@ -238,21 +238,21 @@ Compose services have resource limits (api 1 CPU/512 MB, worker 2 CPU/2 GB, Post
 
 ## Operator CLI and admin API
 
-The module `pr_review.pipeline.cli` (argparse program name `pr-review`) queries the database directly and prints JSON. `pyproject.toml` does not currently define a `[project.scripts]` entry, so no `pr-review` executable is installed; invoke the module:
+The module `pr_review.jobs.cli` (argparse program name `pr-review`) queries the database directly and prints JSON. `pyproject.toml` does not currently define a `[project.scripts]` entry, so no `pr-review` executable is installed; invoke the module:
 
 ```sh
-uv run python -m pr_review.pipeline.cli jobs list [--status STATUS]
-uv run python -m pr_review.pipeline.cli jobs show <job-uuid>
-uv run python -m pr_review.pipeline.cli dlq list
-uv run python -m pr_review.pipeline.cli dlq show <job-uuid>
-uv run python -m pr_review.pipeline.cli dlq requeue <job-uuid>
-uv run python -m pr_review.pipeline.cli costs
+uv run python -m pr_review.jobs.cli jobs list [--status STATUS]
+uv run python -m pr_review.jobs.cli jobs show <job-uuid>
+uv run python -m pr_review.jobs.cli dlq list
+uv run python -m pr_review.jobs.cli dlq show <job-uuid>
+uv run python -m pr_review.jobs.cli dlq requeue <job-uuid>
+uv run python -m pr_review.jobs.cli costs
 ```
 
 In Compose, run it in the api container (the entrypoint passes unknown commands through):
 
 ```sh
-docker compose run --rm api python -m pr_review.pipeline.cli dlq list
+docker compose run --rm api python -m pr_review.jobs.cli dlq list
 ```
 
 Exit codes: `0` ok, `1` not found (or not in the dead-letter queue), `2` usage or configuration error.
@@ -277,7 +277,7 @@ The worker launches sandboxes through the Docker daemon, so **access to the Dock
 - **Rootless Docker (recommended).** Run the daemon rootless (`dockerd-rootless-setuptool.sh install`) so a sandbox escape lands in an unprivileged user, not root. Mount the rootless socket (typically `$XDG_RUNTIME_DIR/docker.sock`) in place of `/var/run/docker.sock` in the worker's `volumes` in `docker-compose.yml`, and set `DOCKER_GID` to the socket's group as seen on the host. Docker Desktop is not rootless; the code only reports this, it does not enforce it.
 - **gVisor (`runsc`).** Install gVisor, register the runtime in `/etc/docker/daemon.json` (`"runtimes": {"runsc": {"path": "/usr/local/bin/runsc"}}`), and set `"default-runtime": "runsc"` so sandbox containers run in a user-space kernel. The sandbox does not select a runtime itself, so making `runsc` the daemon default is how it is applied. Combine it with rootless Docker where possible.
 - **Dedicated host.** Run the worker on a machine that holds no other secrets or workloads.
-- **Sandbox properties already enforced** (`src/pr_review/runner/sandbox.py`): non-root user, all capabilities dropped, default seccomp profile, `no-new-privileges`, read-only root filesystem, tmpfs `/tmp`, no network, no swap, process/CPU/memory/ulimit caps, empty environment, wall-clock kill, repo mounted read-only, only allowlisted images. Repository code never runs outside the sandbox.
+- **Sandbox properties already enforced** (`src/pr_review/sandbox/sandbox.py`): non-root user, all capabilities dropped, default seccomp profile, `no-new-privileges`, read-only root filesystem, tmpfs `/tmp`, no network, no swap, process/CPU/memory/ulimit caps, empty environment, wall-clock kill, repo mounted read-only, only allowlisted images. Repository code never runs outside the sandbox.
 - **Dependency install** is the only sandbox step with network access: it runs on a per-run internal Docker network behind an egress proxy that permits only `CONNECT <allowlisted host>:443`, with `pip --only-binary=:all:` by default so no source builds run.
 - **Secrets:** keep `.env` out of version control (it is git-ignored) and with mode `600`; secrets are never passed into sandboxes, prompts, logs or the database.
 - **Network:** expose only the reverse proxy; keep Postgres and Redis off public interfaces (the compose file publishes only port 8000). Restrict `/admin` and `/metrics` at the proxy.

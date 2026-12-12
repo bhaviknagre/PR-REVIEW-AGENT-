@@ -29,30 +29,30 @@ import docker
 from docker.errors import DockerException
 
 from pr_review.core.repo_config import RepoConfig
-from pr_review.parsers.coverage import (
-    CoverageResult,
-    parse_coverage_json,
-    parse_go_cover,
-    parse_lcov,
-)
-from pr_review.parsers.diff import parse_diff
-from pr_review.parsers.tests import (
-    ParseError,
-    TestRunResult,
-    parse_cargo_test,
-    parse_go_test,
-    parse_jest,
-    parse_junit,
-)
-from pr_review.runner.commands import Command, CommandError, build_command
-from pr_review.runner.detect import IGNORED_DIRS, Language, Project
-from pr_review.runner.sandbox import (
+from pr_review.engine.diff import parse_diff
+from pr_review.sandbox.commands import Command, CommandError, build_command
+from pr_review.sandbox.detect import IGNORED_DIRS, Language, Project
+from pr_review.sandbox.sandbox import (
     OUT_DIR,
     WORKDIR,
     SandboxError,
     SandboxResult,
     SandboxSpec,
     run_in_sandbox,
+)
+from pr_review.signals.coverage import (
+    CoverageResult,
+    parse_coverage_json,
+    parse_go_cover,
+    parse_lcov,
+)
+from pr_review.signals.tests import (
+    ParseError,
+    TestRunResult,
+    parse_cargo_test,
+    parse_go_test,
+    parse_jest,
+    parse_junit,
 )
 
 MAX_FILES = 5000

@@ -19,6 +19,8 @@ from sqlalchemy import create_engine, func, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import sessionmaker
 
+from pr_review.engine.aggregate import aggregate
+from pr_review.engine.chunker import ChunkPlan
 from pr_review.github import auth as gh_auth
 from pr_review.github import client as gh_client
 from pr_review.github import posting as gh_posting
@@ -27,8 +29,6 @@ from pr_review.github.base import PullRequestRef
 from pr_review.github.client import GitHubClient
 from pr_review.github.posting import Posted, ReviewPoster, Skipped
 from pr_review.jobs.stages import DbReviewStore
-from pr_review.parsers.chunker import ChunkPlan
-from pr_review.review.aggregate import aggregate
 from pr_review.store.models import Comment
 from pr_review.store.repositories import JobRepository
 

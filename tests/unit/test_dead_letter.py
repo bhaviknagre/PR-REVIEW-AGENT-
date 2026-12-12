@@ -12,10 +12,10 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from pr_review.core.metrics import DLQ_SIZE, JOBS
+from pr_review.git.workspace import GitTimeoutError, WorkspaceTooLargeError
 from pr_review.github.auth import Forbidden, NotFound, Unauthorized, Unavailable
 from pr_review.github.client import DiffTooLarge, RateLimited
 from pr_review.jobs import retry, state
-from pr_review.runner.workspace import GitTimeoutError, WorkspaceTooLargeError
 from pr_review.store.models import Base, Event, Job, StageAttempt
 from pr_review.store.repositories import JobRepository
 

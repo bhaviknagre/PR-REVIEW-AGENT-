@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from pr_review.parsers import coverage as C
-from pr_review.parsers import tests as P
+from pr_review.signals import coverage as C
+from pr_review.signals import tests as P
 
 JEST = json.dumps(
     {

@@ -17,14 +17,14 @@ import httpx
 from sqlalchemy.orm import Session
 
 from pr_review.core.metrics import DLQ_SIZE, record_job_finished
-from pr_review.github.auth import Forbidden, NotFound, Unauthorized, Unavailable
-from pr_review.github.client import DiffTooLarge, RateLimited
-from pr_review.jobs import state
-from pr_review.runner.workspace import (
+from pr_review.git.workspace import (
     GitTimeoutError,
     HeadMismatchError,
     WorkspaceTooLargeError,
 )
+from pr_review.github.auth import Forbidden, NotFound, Unauthorized, Unavailable
+from pr_review.github.client import DiffTooLarge, RateLimited
+from pr_review.jobs import state
 from pr_review.store.models import StageAttempt
 from pr_review.store.sanitize import sanitize_text
 

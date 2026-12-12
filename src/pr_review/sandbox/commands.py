@@ -19,8 +19,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from pr_review.runner.detect import Language, Project
-from pr_review.runner.sandbox import OUT_DIR, WORKDIR
+from pr_review.sandbox.detect import Language, Project
+from pr_review.sandbox.sandbox import OUT_DIR, WORKDIR
 
 MAX_ARGV = 64
 MAX_ARG_LEN = 512

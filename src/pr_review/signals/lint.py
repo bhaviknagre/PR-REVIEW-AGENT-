@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from pr_review.parsers.tests import (
+from pr_review.signals.tests import (
     MAX_CASES,
     SCHEMA_VERSION,
     ParseError,

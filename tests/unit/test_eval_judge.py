@@ -99,7 +99,7 @@ def test_results_file_shape_names_judge_and_has_no_key(tmp_path: Path) -> None:
 
 
 def test_findings_convert_to_martian_candidates() -> None:
-    from pr_review.review.models import Finding
+    from pr_review.engine.models import Finding
 
     f = Finding(
         severity="MAJOR", category="correctness", file_path="a/b.py", line_start=3, line_end=4,
@@ -174,7 +174,7 @@ def test_write_results_leaves_no_temp_file_and_round_trips(tmp_path: Path) -> No
 
 
 def test_candidate_text_collapses_whitespace_in_rationale() -> None:
-    from pr_review.review.models import Finding
+    from pr_review.engine.models import Finding
 
     f = Finding(
         file_path="a.py",

@@ -1,5 +1,5 @@
-from pr_review.parsers.chunker import chunk_diff, estimate_tokens
-from pr_review.parsers.diff import parse_diff
+from pr_review.engine.chunker import chunk_diff, estimate_tokens
+from pr_review.engine.diff import parse_diff
 
 
 def git(path: str, body: str, head: str = "") -> str:

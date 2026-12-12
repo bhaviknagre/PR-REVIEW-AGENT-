@@ -7,8 +7,8 @@ from pathlib import Path
 import docker
 import pytest
 
-from pr_review.runner.install import DEPS_DIR, egress_proxy, install_deps
-from pr_review.runner.sandbox import LABEL, SandboxSpec, run_in_sandbox
+from pr_review.sandbox.install import DEPS_DIR, egress_proxy, install_deps
+from pr_review.sandbox.sandbox import LABEL, SandboxSpec, run_in_sandbox
 
 CLIENT: docker.DockerClient | None
 try:

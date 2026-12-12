@@ -9,7 +9,7 @@ import hashlib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from pr_review.parsers.diff import FileDiff, Hunk, Line, ParsedDiff, parse_diff, skip_reason
+from pr_review.engine.diff import FileDiff, Hunk, Line, ParsedDiff, parse_diff, skip_reason
 
 DEFAULT_BUDGET = 6000
 DEFAULT_OVERLAP = 3

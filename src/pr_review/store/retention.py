@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session
 
 from pr_review.core.metrics import REGISTRY
 from pr_review.core.settings import Settings
-from pr_review.runner.workspace import cleanup_stale
+from pr_review.git.workspace import cleanup_stale
 from pr_review.store.models import (
     Comment,
     DeliveryKey,

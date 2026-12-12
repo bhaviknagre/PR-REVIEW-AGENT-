@@ -23,10 +23,10 @@ import docker
 import pytest
 
 from pr_review.core.redaction import redact
-from pr_review.parsers.coverage import CoverageResult, parse_cobertura, parse_lcov
-from pr_review.parsers.tests import ParseError, TestRunResult, parse_junit
-from pr_review.runner.sandbox import LABEL, SandboxResult, SandboxSpec, run_in_sandbox
-from pr_review.runner.workspace import workspace
+from pr_review.git.workspace import workspace
+from pr_review.sandbox.sandbox import LABEL, SandboxResult, SandboxSpec, run_in_sandbox
+from pr_review.signals.coverage import CoverageResult, parse_cobertura, parse_lcov
+from pr_review.signals.tests import ParseError, TestRunResult, parse_junit
 
 try:
     CLIENT = docker.from_env()

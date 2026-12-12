@@ -30,30 +30,30 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from pr_review.core.repo_config import RepoConfig, RepoLimits, load_repo_config
 from pr_review.core.settings import Settings
+from pr_review.engine.aggregate import Counts, ReviewPlan, aggregate
+from pr_review.engine.analyze import analyze_chunk
+from pr_review.engine.chunker import ChunkPlan, chunk_diff
+from pr_review.engine.context import attach_context
+from pr_review.engine.correlate import correlate
+from pr_review.engine.models import FailedCategory, FailedChunk, Finding
+from pr_review.engine.static_checks import static_findings
+from pr_review.engine.summary import render_summary
+from pr_review.git.workspace import Workspace, workspace
 from pr_review.github.auth import GitHubAppAuth
 from pr_review.github.base import CloneCredential, PullRequestRef
 from pr_review.github.client import GitHubClient, PullRequest
 from pr_review.github.posting import Posted, ReviewPoster
 from pr_review.jobs import state
 from pr_review.jobs.supersede import CANCELLED
-from pr_review.llm.analyze import analyze_chunk
 from pr_review.llm.budget import degraded_notice
 from pr_review.llm.provider import BudgetExceeded, Provider
-from pr_review.parsers.chunker import ChunkPlan, chunk_diff
-from pr_review.parsers.context import attach_context
-from pr_review.parsers.coverage import CoverageResult
-from pr_review.parsers.tests import ParseError, TestRunResult
-from pr_review.review.aggregate import Counts, ReviewPlan, aggregate
-from pr_review.review.correlate import correlate
-from pr_review.review.models import FailedCategory, FailedChunk, Finding
-from pr_review.review.static_checks import static_findings
-from pr_review.review.summary import render_summary
-from pr_review.runner.detect import Detection, Language, Project
-from pr_review.runner.detect import detect as detect_projects
-from pr_review.runner.install import install_deps
-from pr_review.runner.sandbox import SandboxSpec
-from pr_review.runner.select import TestOutcome, changed_paths, run_project_tests, strip_control
-from pr_review.runner.workspace import Workspace, workspace
+from pr_review.sandbox.detect import Detection, Language, Project
+from pr_review.sandbox.detect import detect as detect_projects
+from pr_review.sandbox.install import install_deps
+from pr_review.sandbox.sandbox import SandboxSpec
+from pr_review.sandbox.select import TestOutcome, changed_paths, run_project_tests, strip_control
+from pr_review.signals.coverage import CoverageResult
+from pr_review.signals.tests import ParseError, TestRunResult
 from pr_review.store.events import EventPayload, EventRepository, register
 from pr_review.store.models import Comment, Event, Job
 from pr_review.store.models import Finding as FindingRow

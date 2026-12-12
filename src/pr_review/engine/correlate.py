@@ -19,10 +19,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from pr_review.core.repo_config import SEVERITY_ORDER, Severity
-from pr_review.parsers.chunker import Chunk
-from pr_review.parsers.coverage import CoverageResult
-from pr_review.parsers.tests import TestFailure, TestRunResult, clip
-from pr_review.review.models import Finding
+from pr_review.engine.chunker import Chunk
+from pr_review.engine.models import Finding
+from pr_review.signals.coverage import CoverageResult
+from pr_review.signals.tests import TestFailure, TestRunResult, clip
 
 # Static checks prefix their summaries; such findings are certain and outrank any LLM overlap.
 DETERMINISTIC = re.compile(r"^\[(?:secret-scan|pattern|lint:[^\]]*)\]")
