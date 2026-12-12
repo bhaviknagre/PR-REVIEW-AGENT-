@@ -1,4 +1,4 @@
-"""Job state machine and Postgres leases. Postgres is the source of truth; Redis only delivers ids.
+"""Job state machine and Postgres leases. Postgres is the source of truth.
 
 Every transition is one transaction: the guarded UPDATE of the job row and the appended event
 commit together. Claiming uses ``SELECT ... FOR UPDATE SKIP LOCKED`` on Postgres (SQLAlchemy omits

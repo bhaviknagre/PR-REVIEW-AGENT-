@@ -13,7 +13,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 from test_recovery import _PR, _run_threads, engine, factory  # noqa: F401
 
-from pr_review.jobs import queue, retry, state
+from pr_review.jobs import queue, retry, runner, state
 from pr_review.jobs.supersede import supersede_older
 from pr_review.store.models import Job, StageAttempt
 from pr_review.store.repositories import JobRepository
@@ -71,24 +71,25 @@ def test_run_after_in_future_is_not_claimed_until_due(factory: sessionmaker[Sess
 
 def test_sweeper_does_not_requeue_before_run_after(factory: sessionmaker[Session]) -> None:  # noqa: F811
     jid = _enqueue(factory, delay=3600)
-    old = datetime.now(UTC) - timedelta(hours=1)
-    with factory() as s:
-        s.execute(update(Job).where(Job.id == jid).values(updated_at=old))
-        s.commit()
     sent: list[uuid.UUID] = []
 
-    class Pool:
-        async def enqueue_job(self, *args: object, **kwargs: object) -> None:
-            sent.append(uuid.UUID(str(args[1])))
+    async def notify(job_id: uuid.UUID, defer_by: float | None = None) -> None:
+        sent.append(job_id)
 
-    ctx = {"session_factory": factory, "redis": Pool()}
-    asyncio.run(queue.sweep_stale_queued(ctx))
+    asyncio.run(runner.sweep(factory, notify))
     assert jid not in sent
     with factory() as s:
-        s.execute(update(Job).where(Job.id == jid).values(run_after=old, updated_at=old))
+        assert asyncio.run(queue.claim(s, "w1", {"review"})) is None
+        assert s.get(Job, jid).status == state.QUEUED  # type: ignore[union-attr]
+        s.execute(
+            update(Job)
+            .where(Job.id == jid)
+            .values(run_after=datetime.now(UTC) - timedelta(seconds=1))
+        )
         s.commit()
-    asyncio.run(queue.sweep_stale_queued(ctx))
-    assert jid in sent
+    with factory() as s:
+        job = asyncio.run(queue.claim(s, "w1", {"review"}))
+        assert job is not None and job.id == jid
 
 
 def test_retry_backoff_sets_run_after(factory: sessionmaker[Session]) -> None:  # noqa: F811

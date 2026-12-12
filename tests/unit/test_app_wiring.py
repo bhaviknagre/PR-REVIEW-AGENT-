@@ -5,7 +5,6 @@ import uuid
 from pathlib import Path
 
 import pytest
-from fakeredis import FakeAsyncRedis
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, func, select
 
@@ -36,20 +35,20 @@ def signed(body: bytes) -> dict[str, str]:
     return {"X-Hub-Signature-256": sig, "X-GitHub-Event": "ping"}
 
 
-def build(tmp_path: Path, redis: FakeAsyncRedis, enq: Enq):  # type: ignore[no-untyped-def]
+def build(tmp_path: Path, enq: Enq):  # type: ignore[no-untyped-def]
     engine = create_engine(f"sqlite:///{tmp_path / 'w.db'}")
     Base.metadata.create_all(engine)
-    return engine, create_app(make_settings(), engine=engine, redis=redis, enqueuer=enq)
+    return engine, create_app(make_settings(), engine=engine, enqueuer=enq)
 
 
 def test_lifespan_sets_state_and_health(tmp_path: Path) -> None:
-    redis, enq = FakeAsyncRedis(), Enq()
-    engine, app = build(tmp_path, redis, enq)
+    enq = Enq()
+    engine, app = build(tmp_path, enq)
     with TestClient(app) as c:
         assert app.state.enqueuer is enq
         assert app.state.session_factory and app.state.limiter
         r = c.get("/readyz")
-        assert r.status_code == 200 and r.json()["checks"] == {"db": "ok", "redis": "ok"}
+        assert r.status_code == 200 and r.json()["checks"] == {"db": "ok"}
         assert c.get("/metrics").status_code == 200
         assert c.get(f"/jobs/{uuid.uuid4()}/timeline").status_code in (401, 404)
         assert (
@@ -60,13 +59,6 @@ def test_lifespan_sets_state_and_health(tmp_path: Path) -> None:
 
 def test_shutdown_closes_owned_resources(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     closed: list[str] = []
-    redis = FakeAsyncRedis()
-
-    async def aclose() -> None:
-        closed.append("redis")
-
-    monkeypatch.setattr("pr_review.web.app.Redis.from_url", lambda url: redis)
-    monkeypatch.setattr(redis, "aclose", aclose)
     url = f"sqlite:///{tmp_path / 'o.db'}"
     monkeypatch.setattr(
         "pr_review.web.app.create_engine", lambda u, **k: _Eng(create_engine(url), closed)
@@ -74,7 +66,7 @@ def test_shutdown_closes_owned_resources(tmp_path: Path, monkeypatch: pytest.Mon
     app = create_app(make_settings(), enqueuer=Enq())
     with TestClient(app):
         pass
-    assert closed == ["redis", "engine"]
+    assert closed == ["engine"]
 
 
 class _Eng:
@@ -89,8 +81,7 @@ class _Eng:
 
 
 def test_unsigned_flood_hits_ip_limit_and_installation_only_when_verified(tmp_path: Path) -> None:
-    redis = FakeAsyncRedis()
-    engine, app = build(tmp_path, redis, Enq())
+    engine, app = build(tmp_path, Enq())
     with TestClient(app) as c:
         app.state.limiter._ip_limit = 3
         app.state.limiter._installation_limit = 1

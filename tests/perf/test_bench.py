@@ -3,8 +3,8 @@ local HTTP servers (tests/load/stubs.py): the LLM (fixed valid review JSON, Olla
 GitHub's REST endpoints, backed by a real local git repository.
 
 (a) Webhook latency: >= 200 signed pull_request deliveries to the real `create_app()` (real
-    Postgres + Redis), measured in-process (no network), p95 < 500 ms. Each 2xx is followed by a
-    check that the job row is already committed and the id sits in the ARQ queue.
+    Postgres), measured in-process (no network), p95 < 500 ms. Each 2xx is followed by a
+    check that the job row is already committed and the job is still queued.
 (b) Pipeline: a PR of <= 500 changed lines, built from the scenario library, goes through all seven
     stages in a real worker subprocess (fetch, detect, Docker sandbox tests, parse, LLM, aggregate,
     post) within 10 minutes and gets exactly one review.
@@ -28,7 +28,6 @@ import pytest
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "load"), str(HERE.parent / "e2e")]
 
-import redis as redis_sync
 from scenarios import all_ids, repo_files
 from sqlalchemy import func, select
 from stubs import (
@@ -99,7 +98,7 @@ def test_webhook_p95_under_500ms() -> None:
         with webhook_client(st) as client:
             app_limiter = client.app.state.limiter  # type: ignore[attr-defined]
             # The per-IP/installation rate limits (60/120 per minute) would 429 a 200-request
-            # run from one address. Lift them but keep the Redis round trips in the timed path.
+            # run from one address. Lift them but keep the database round trips in the timed path.
             app_limiter._ip_limit = app_limiter._installation_limit = 10**9
             for i, sha in enumerate(shas):
                 t0 = time.perf_counter()
@@ -117,11 +116,6 @@ def test_webhook_p95_under_500ms() -> None:
                 select(func.count()).select_from(Job).where(Job.status == state.QUEUED)
             )
         assert jobs == keys == queued == total
-        r = redis_sync.Redis.from_url(inf.redis_url)
-        try:
-            assert r.zcard("arq:queue") == total  # every accepted job was handed to ARQ
-        finally:
-            r.close()
 
     timings.sort()
     stats = {

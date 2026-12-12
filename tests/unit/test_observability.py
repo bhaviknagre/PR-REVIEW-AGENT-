@@ -1,7 +1,6 @@
 import uuid
 from collections.abc import Iterator
 
-import fakeredis
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -13,7 +12,7 @@ from pr_review.core.metrics import observe_stage, record_job_finished, record_ll
 from pr_review.store.events import DecisionV1, EventRepository, StageFinishedV1, StageStartedV1
 from pr_review.store.models import Base
 from pr_review.store.repositories import JobRepository
-from pr_review.web.health import db_checker, redis_checker, router
+from pr_review.web.health import db_checker, router
 
 SECRET = "postgresql://user:hunter2secret@db.internal/prod"
 
@@ -37,7 +36,6 @@ def app(factory: sessionmaker[Session]) -> FastAPI:
     a.include_router(router)
     a.state.session_factory = factory
     a.state.db_check = db_checker(factory)
-    a.state.redis_check = redis_checker(fakeredis.FakeAsyncRedis())
     return a
 
 
@@ -56,14 +54,14 @@ def test_healthz_no_dependencies() -> None:
 def test_readyz_ok(client: TestClient) -> None:
     r = client.get("/readyz")
     assert r.status_code == 200
-    assert r.json()["checks"] == {"db": "ok", "redis": "ok"}
+    assert r.json()["checks"] == {"db": "ok"}
 
 
 def test_readyz_failure_leaks_nothing(app: FastAPI, client: TestClient) -> None:
-    app.state.redis_check = _boom
+    app.state.db_check = _boom
     r = client.get("/readyz")
     assert r.status_code == 503
-    assert r.json()["checks"] == {"db": "ok", "redis": "fail"}
+    assert r.json()["checks"] == {"db": "fail"}
     assert "hunter2" not in r.text and "postgresql" not in r.text
 
 

@@ -2,9 +2,10 @@
 
 Everything is real. The sandbox repo (dev GitHub App from ~/.config/pr-review-agent/env.test)
 gets branches and pull requests through the `gh` CLI. A signed `pull_request` webhook is POSTed to
-`create_app()`; a separate `arq` worker process picks the job up from a Redis container and runs
-fetch, detect, sandbox tests, parse, LLM analysis (local Ollama), aggregate and post against a
-Postgres container and Docker sandbox. The assertions read the result back from the GitHub API.
+`create_app()`; a separate worker process (`python -m pr_review.jobs.runner`) picks the job up
+from Postgres and runs fetch, detect, sandbox tests, parse, LLM analysis (local Ollama), aggregate
+and post against a Postgres container and Docker sandbox. The assertions read the result back
+from the GitHub API.
 
 Two sandbox PRs per run: one carrying a representative 6-scenario buggy subset (the rest are
 covered offline by test_scenarios.py; all 13 at once is too slow for a local 7B model), and one
@@ -123,16 +124,14 @@ def _run_container(name: str, image: str, port: int, inner: int, *args: str) -> 
 def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
     e = _env()
     suffix = uuid.uuid4().hex[:8]
-    pg_name, redis_name = f"pr-review-e2e-pg-{suffix}", f"pr-review-e2e-redis-{suffix}"
-    pg_port, redis_port = _free_port(), _free_port()
+    pg_name = f"pr-review-e2e-pg-{suffix}"
+    pg_port = _free_port()
     workspaces = tmp_path_factory.mktemp("prr-e2e-ws")
     worker: subprocess.Popen[bytes] | None = None
     log_path = tmp_path_factory.mktemp("prr-e2e-log") / "worker.log"
     try:
         _run_container(pg_name, "postgres:16-alpine", pg_port, 5432, "-e", "POSTGRES_PASSWORD=pw")
-        _run_container(redis_name, "redis:7.4-alpine", redis_port, 6379)
         db_url = f"postgresql+psycopg://postgres:pw@127.0.0.1:{pg_port}/postgres"
-        redis_url = f"redis://127.0.0.1:{redis_port}"
         engine = create_engine(db_url, pool_pre_ping=True)
         for _ in range(60):
             try:
@@ -153,7 +152,6 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
         worker_env = {
             **{k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "LLM_"))},
             "DATABASE_URL": db_url,
-            "REDIS_URL": redis_url,
             "GITHUB_APP_ID": e["GITHUB_APP_ID"],
             "GITHUB_PRIVATE_KEY_PATH": str(key_path),
             "GITHUB_WEBHOOK_SECRET": webhook_secret,
@@ -164,7 +162,7 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
         }
         with log_path.open("wb") as log:
             worker = subprocess.Popen(
-                [sys.executable, "-m", "arq", "pr_review.jobs.queue.WorkerSettings"],
+                [sys.executable, "-m", "pr_review.jobs.runner"],
                 env=worker_env, stdout=log, stderr=subprocess.STDOUT, cwd=ROOT,
             )  # fmt: skip
 
@@ -173,7 +171,7 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
             github_private_key=SecretStr(key_path.read_text()),
             github_webhook_secret=SecretStr(webhook_secret),
             database_url=SecretStr(db_url),
-            redis_url=SecretStr(redis_url),
+            role="web",
         )
         auth = GitHubAppAuth(
             settings.github_app_id, settings.github_private_key, httpx.AsyncClient()
@@ -183,16 +181,12 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
             headers={"Authorization": f"Bearer {auth.app_jwt()}"},
         ).json()["id"]
 
-        os.environ["REDIS_URL"] = redis_url  # create_enqueuer reads it when the app starts
         factory = sessionmaker(engine, expire_on_commit=False)
-        try:
-            with TestClient(create_app(settings, engine=engine)) as client:
-                yield Stack(
-                    e["GITHUB_TEST_REPO"], e["GITHUB_APP_SLUG"], int(inst), webhook_secret,
-                    client, factory, engine, workspaces, worker, log_path,
-                )  # fmt: skip
-        finally:
-            os.environ.pop("REDIS_URL", None)
+        with TestClient(create_app(settings, engine=engine)) as client:
+            yield Stack(
+                e["GITHUB_TEST_REPO"], e["GITHUB_APP_SLUG"], int(inst), webhook_secret,
+                client, factory, engine, workspaces, worker, log_path,
+            )  # fmt: skip
         engine.dispose()
     finally:
         if worker is not None:
@@ -201,7 +195,7 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
                 worker.wait(timeout=30)
             except subprocess.TimeoutExpired:
                 worker.kill()
-        _docker("rm", "-fv", pg_name, redis_name)
+        _docker("rm", "-fv", pg_name)
         for kind, ls in (("rm", "ps -aq"), ("network rm", "network ls -q"),
                          ("volume rm", "volume ls -q")):  # fmt: skip
             ids = _docker(*ls.split(), "--filter", SANDBOX_LABEL).stdout.split()

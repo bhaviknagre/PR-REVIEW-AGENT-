@@ -11,7 +11,6 @@ REQ = {
     "github_private_key": "k",
     "github_webhook_secret": "s",
     "database_url": "postgresql://u@h/d",
-    "redis_url": "redis://h",
 }
 
 

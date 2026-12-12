@@ -2,7 +2,7 @@
 
 The worker calls ``handle_failure`` once per failed stage attempt, with the attempt row from
 ``state.start_stage``. A retry moves the job running -> failed -> queued and returns the delay to
-pass as ARQ ``_defer_by``; if that enqueue is lost the sweeper re-enqueues the queued job, so
+use as the enqueue delay; if that enqueue is lost the sweeper re-enqueues the queued job, so
 nothing is lost. Calling it twice for the same attempt is a no-op (the attempt is no longer
 ``running``), so counts and metrics are never doubled.
 """
@@ -116,7 +116,7 @@ def sanitize(exc: BaseException) -> str:
 @dataclass(frozen=True)
 class Decision:
     action: str  # "retry" | "dead_letter" | "stopped" | "duplicate"
-    delay: float = 0.0  # seconds; pass as ARQ _defer_by when action == "retry"
+    delay: float = 0.0  # seconds; enqueue delay when action == "retry"
     reason: str = ""
 
 

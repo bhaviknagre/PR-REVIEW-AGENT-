@@ -1,18 +1,16 @@
 """Application factory; the startup point where secrets are registered for log redaction.
 
-Startup (lifespan) builds the DB engine, Redis client, Postgres job enqueuer
+Startup (lifespan) builds the DB engine, Postgres job enqueuer
 and, when ROLE=all, the worker loops, and exposes them on
-``app.state``; each can be injected so tests need no real Postgres or Redis.
+``app.state``; each can be injected so tests need no real Postgres.
 """
 
 import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any
 
 from fastapi import APIRouter, FastAPI
-from redis.asyncio import Redis
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -39,7 +37,6 @@ def create_app(
     settings: Settings | None = None,
     *,
     engine: Engine | None = None,
-    redis: Redis | None = None,
     enqueuer: Enqueuer | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -49,7 +46,6 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         eng = engine or create_engine(settings.database_url.get_secret_value(), pool_pre_ping=True)
-        r: Any = redis or Redis.from_url(settings.redis_url.get_secret_value())
         factory = sessionmaker(eng, expire_on_commit=False)
         enq = enqueuer or PgEnqueuer(factory)
         stop = asyncio.Event()
@@ -61,7 +57,7 @@ def create_app(
         )
         st = app.state
         st.session_factory, st.enqueuer = factory, enq
-        st.db_check, st.redis_check = health.db_checker(factory), health.redis_checker(r)
+        st.db_check = health.db_checker(factory)
         st.limiter = RateLimiter(trusted_proxies=settings.trusted_proxies)
         try:
             yield
@@ -69,8 +65,6 @@ def create_app(
             stop.set()
             if workers is not None:
                 await workers
-            if redis is None:
-                await r.aclose()
             if engine is None:
                 eng.dispose()
 

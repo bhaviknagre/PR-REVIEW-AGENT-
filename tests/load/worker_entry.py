@@ -1,9 +1,9 @@
-"""ARQ worker entry point for the perf and load tests: the production WorkerSettings, with the two
+"""Worker entry point for the perf and load tests: the production runner, with the two
 hard-coded GitHub origins pointed at local servers (src has no setting for either yet).
 
 `API` is copied into three modules at import, so each copy is redirected; `GITHUB` is the clone
-origin and git is allowed to speak file:// for it. Nothing else differs from `arq
-pr_review.jobs.queue.WorkerSettings`.
+origin and git is allowed to speak file:// for it. Nothing else differs from `python -m
+pr_review.jobs.runner`.
 """
 
 import functools
@@ -11,7 +11,7 @@ import os
 
 from pr_review.github import auth, client, posting
 from pr_review.jobs import stages
-from pr_review.jobs.queue import WorkerSettings as WorkerSettings
+from pr_review.jobs.runner import main
 
 _api = os.environ["STUB_GITHUB_API"]
 for _mod in (auth, client, posting):
@@ -19,3 +19,7 @@ for _mod in (auth, client, posting):
 stages.GITHUB = "file://" + os.environ["STUB_GIT_ROOT"]
 _ws = getattr(stages, "workspace")  # noqa: B009  (mypy: not an explicit export)
 setattr(stages, "workspace", functools.partial(_ws, allow_file_protocol=True))  # noqa: B010
+
+
+if __name__ == "__main__":
+    main()

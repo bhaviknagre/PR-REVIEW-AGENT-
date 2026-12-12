@@ -1,4 +1,5 @@
-# Usage: cp .env.example .env && edit && ./docker/sandbox/build.sh && docker compose up -d --build
+# Usage: cp .env.example .env && edit && docker compose up -d --build
+# Default stack: app (web + workers, ROLE=all) + postgres. Optional profiles: ollama, sandbox.
 x-app: &app
   build: .
   image: pr-review:local
@@ -7,7 +8,6 @@ x-app: &app
   environment:
     # Compose-internal service addresses override whatever .env says.
     DATABASE_URL: postgresql+psycopg://pr_review:${POSTGRES_PASSWORD:-}@postgres:5432/pr_review
-    REDIS_URL: redis://redis:6379
   extra_hosts:
     - "host.docker.internal:host-gateway"  # reach Ollama on the host (needed on Linux)
   restart: unless-stopped
@@ -28,48 +28,47 @@ services:
     restart: unless-stopped
     deploy: {resources: {limits: {cpus: "1", memory: 1g}}}
 
-  redis:
-    image: redis:7.4-alpine@sha256:57e4255cc971b1c8d6f8a6ca283ac01bc3ecdd914273ef6bfaede87aaecd6541
-    command: ["redis-server", "--appendonly", "yes"]
-    volumes: [redisdata:/data]
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-    restart: unless-stopped
-    deploy: {resources: {limits: {cpus: "0.5", memory: 512m}}}
-
-  migrate:
+  # Runs migrations on start, then web and workers in one process. With the sandbox profile set
+  # APP_ROLE=web so only sandbox-worker runs jobs.
+  app:
     <<: *app
-    command: ["migrate"]
-    healthcheck: {disable: true}  # image HEALTHCHECK is api-only
-    restart: "no"
-    depends_on:
-      postgres: {condition: service_healthy}
-
-  api:
-    <<: *app
-    command: ["api"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://pr_review:${POSTGRES_PASSWORD:-}@postgres:5432/pr_review
+      ROLE: ${APP_ROLE:-all}
     ports: ["8000:8000"]
     depends_on:
-      migrate: {condition: service_completed_successfully}
-      redis: {condition: service_healthy}
-    deploy: {resources: {limits: {cpus: "1", memory: 512m}}}
+      postgres: {condition: service_healthy}
+    deploy: {resources: {limits: {cpus: "2", memory: 2g}}}
 
-  worker:
+  # Profile ollama: local LLM server. CPU-only; add a GPU device reservation under
+  # deploy.resources.reservations.devices if the host has one. Point OLLAMA_API_BASE at
+  # http://ollama:11434 in .env to use it.
+  ollama:
+    profiles: [ollama]
+    image: ollama/ollama:0.5.4
+    volumes: [ollama:/root/.ollama]
+    restart: unless-stopped
+
+  # Profile sandbox: runs jobs that execute PR tests in sandbox containers.
+  # SECURITY TRADE-OFF: this service starts sandbox containers through the host Docker daemon,
+  # so access to the socket is root-equivalent on the daemon's host. It is mounted ONLY here,
+  # never in app. Production: use rootless Docker (point the mount at its socket) or gVisor
+  # (runsc) as the daemon runtime. The socket cannot be mounted read-only in any meaningful way
+  # (":ro" does not restrict API calls), so it is mounted plain.
+  # Sandbox containers are started by the host daemon, so PR checkouts live in a host directory
+  # mounted at the SAME path here: `mkdir -m 1777 /tmp/pr-review-work` (or set SANDBOX_WORK_DIR).
+  sandbox-worker:
     <<: *app
-    command: ["worker"]
+    profiles: [sandbox]
+    environment:
+      DATABASE_URL: postgresql+psycopg://pr_review:${POSTGRES_PASSWORD:-}@postgres:5432/pr_review
+      ROLE: worker
+      WORKSPACE_ROOT: ${SANDBOX_WORK_DIR:-/tmp/pr-review-work}
     depends_on:
-      migrate: {condition: service_completed_successfully}
-      redis: {condition: service_healthy}
-    # SECURITY TRADE-OFF: the worker starts sandbox containers through the host Docker daemon,
-    # so access to this socket is root-equivalent on the daemon's host. It is mounted ONLY here,
-    # never in api. Production: use rootless Docker (point the mount at its socket) or gVisor
-    # (runsc) as the daemon runtime. The socket cannot be mounted read-only in any meaningful way
-    # (":ro" does not restrict API calls), so it is mounted plain.
+      postgres: {condition: service_healthy}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - ${SANDBOX_WORK_DIR:-/tmp/pr-review-work}:${SANDBOX_WORK_DIR:-/tmp/pr-review-work}
     # Set DOCKER_GID to `stat -c %g /var/run/docker.sock` (Linux) / the socket's group; the default
     # 65534 grants no access, and the healthcheck below then shows the worker unhealthy.
     group_add: ["${DOCKER_GID:-65534}"]
@@ -83,4 +82,4 @@ services:
 
 volumes:
   pgdata:
-  redisdata:
+  ollama:

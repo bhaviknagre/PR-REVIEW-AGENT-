@@ -51,7 +51,6 @@ class Settings(WorkerConfig):
     github_webhook_secret: SecretStr
 
     database_url: SecretStr
-    redis_url: SecretStr
 
     llm_review_model: str = "ollama/qwen2.5-coder:7b"
     llm_fallback_models: list[str] = []

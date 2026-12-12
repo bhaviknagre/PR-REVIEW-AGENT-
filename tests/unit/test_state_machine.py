@@ -9,8 +9,6 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from arq.connections import ArqRedis
-from fakeredis import FakeAsyncRedis
 from sqlalchemy import create_engine, event, select, update
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -326,35 +324,6 @@ async def test_expired_lease_exhausted_attempts_dead_letters(
 
 
 @arun
-async def test_enqueuer_is_idempotent() -> None:
-    pool = ArqRedis(connection_pool=FakeAsyncRedis().connection_pool)
-    enq = queue.ArqEnqueuer(pool)
-    jid = uuid.uuid4()
-    await enq.enqueue(jid)
-    await enq.enqueue(jid)
-    assert len(await pool.queued_jobs()) == 1
-
-
-@arun
-async def test_sweeper_requeues_stale_queued_only(factory: sessionmaker[Session]) -> None:
-    stale, fresh, leased = _job(factory), _job(factory), _job(factory)
-    old = datetime.now(UTC) - timedelta(hours=1)
-    with factory() as s:
-        s.execute(update(Job).where(Job.id.in_([stale, leased])).values(updated_at=old))
-        s.execute(update(Job).where(Job.id == leased).values(leased_by="w"))
-        s.commit()
-    pool = ArqRedis(connection_pool=FakeAsyncRedis().connection_pool)
-    ctx = {"session_factory": factory, "redis": pool}
-    assert await queue.sweep_stale_queued(ctx) == 1
-    assert [j.args[0] for j in await pool.queued_jobs()] == [str(stale)]
-    assert fresh  # untouched
-
-
-def test_worker_settings_concurrency() -> None:
-    assert queue.WorkerSettings.max_jobs == queue.CFG.worker_max_jobs
-
-
-@arun
 async def test_dead_letter_reports_failed_stage_once(factory: sessionmaker[Session]) -> None:
     jid = _job(factory)
     stages = _stages([])
@@ -415,7 +384,7 @@ async def test_cancelled_job_does_not_report_failure(factory: sessionmaker[Sessi
 
 
 @arun
-async def test_worker_startup_registers_stages_provider_and_retention(
+async def test_worker_startup_registers_stages_and_provider(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     for k, v in {
@@ -423,7 +392,6 @@ async def test_worker_startup_registers_stages_provider_and_retention(
         "GITHUB_PRIVATE_KEY": "pk",
         "GITHUB_WEBHOOK_SECRET": "whsec",
         "DATABASE_URL": "sqlite://",
-        "REDIS_URL": "redis://localhost:6379/0",
     }.items():
         monkeypatch.setenv(k, v)
     monkeypatch.chdir("/")
@@ -436,9 +404,6 @@ async def test_worker_startup_registers_stages_provider_and_retention(
         await queue.on_startup(ctx)
         assert set(queue.STAGE_HANDLERS) == set(state.STAGES)
         assert ctx["provider"] is not None and ctx["on_failure"] is not None
-        names = {c.name for c in queue.WorkerSettings.cron_jobs}
-        assert any("retention_job" in n for n in names)
-        assert queue.WorkerSettings.on_shutdown is queue.on_shutdown
         await queue.on_shutdown(ctx)
     finally:
         queue.STAGE_HANDLERS.clear()

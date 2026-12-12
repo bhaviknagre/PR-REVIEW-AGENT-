@@ -204,7 +204,6 @@ def env(
         github_private_key=SecretStr(key),
         github_webhook_secret=SecretStr("unused"),
         database_url=SecretStr("postgresql://unused"),
-        redis_url=SecretStr("redis://unused"),
         llm_review_model=MODEL,
         ollama_api_base=OLLAMA,
         workspace_root=str(workspaces),

@@ -1,7 +1,7 @@
-"""Postgres job queue (enqueue, claim, wait_for_work) and, until T-58, the ARQ worker.
+"""Postgres job queue (enqueue, claim, wait_for_work) and the pipeline wiring shared by workers.
 
-ARQ worker: Redis/ARQ only delivers job ids; the Postgres lease (state.claim) is the guard, so
-a lost or duplicated message can never cause double processing."""
+The Postgres lease (state.claim) is the guard, so a lost or duplicated wake-up can never cause
+double processing."""
 
 import asyncio
 import logging
@@ -11,25 +11,21 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import Any
 
 import httpx
 import psycopg
-from arq import cron
-from arq.connections import ArqRedis, RedisSettings, create_pool
-from sqlalchemy import create_engine, func, select, text
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from pr_review.core.logging import bind
-from pr_review.core.metrics import observe_stage, record_job_finished, set_queue_gauges
+from pr_review.core.metrics import observe_stage, record_job_finished
 from pr_review.core.settings import WorkerConfig
 from pr_review.jobs import lease, retry, state
 from pr_review.jobs.supersede import is_cancelled
 from pr_review.store.models import Job
 from pr_review.store.repositories import JobRepository
-from pr_review.store.retention import run_retention
 
 log = logging.getLogger(__name__)
 
@@ -41,8 +37,6 @@ STAGE_HANDLERS: dict[str, Stage] = {}
 FAILURE_POST_TIMEOUT_S = 120.0
 
 CFG = WorkerConfig()
-STALE_QUEUED_AFTER = timedelta(seconds=120)
-SWEEP_BATCH = 100
 
 
 NOTIFY_CHANNEL = "jobs_ready"
@@ -128,19 +122,6 @@ async def run_workers(settings: Any, stop: asyncio.Event) -> None:
     from pr_review.jobs.runner import run_workers as run
 
     await run(settings, stop)
-
-
-class ArqEnqueuer:
-    """Implements the webhook's Enqueuer protocol. ARQ _job_id makes re-enqueue idempotent."""
-
-    def __init__(self, pool: ArqRedis) -> None:
-        self._pool = pool
-
-    async def enqueue(self, job_id: uuid.UUID, defer_by: float | None = None) -> None:
-        if defer_by is None:
-            await self._pool.enqueue_job("process_job", str(job_id), _job_id=str(job_id))
-        else:  # retry from inside the running job: its own _job_id is still in progress in ARQ
-            await self._pool.enqueue_job("process_job", str(job_id), _defer_by=defer_by)
 
 
 async def run_job(
@@ -271,57 +252,9 @@ def _finish(session: Session, job_id: uuid.UUID, status: str, reason: str = "") 
     return status
 
 
-async def process_job(ctx: dict[str, Any], job_id: str) -> str:
-    async def enqueue(jid: uuid.UUID, delay: float) -> None:
-        await ArqEnqueuer(ctx["redis"]).enqueue(jid, delay)
-
-    return await run_job(
-        ctx["session_factory"],
-        STAGE_HANDLERS,
-        uuid.UUID(job_id),
-        ctx["owner"],
-        enqueue=enqueue,
-        on_failure=ctx.get("on_failure"),
-    )
-
-
-async def sweep_stale_queued(ctx: dict[str, Any]) -> int:
-    """Re-enqueue jobs left queued and never leased (enqueue lost), then recover running jobs
-    whose lease expired (lease.recover_expired). Returns the number re-enqueued as stale."""
-    cutoff = datetime.now(UTC) - STALE_QUEUED_AFTER
-    with ctx["session_factory"]() as session:
-        ids = list(
-            session.scalars(
-                select(Job.id)
-                .where(
-                    state.ready(datetime.now(UTC)), Job.leased_by.is_(None), Job.updated_at < cutoff
-                )
-                .limit(SWEEP_BATCH)
-            )
-        )
-        dead = session.scalar(
-            select(func.count()).select_from(Job).where(Job.status == state.DEAD_LETTER)
-        )
-        set_queue_gauges(len(ids), dead or 0)
-    enqueuer = ArqEnqueuer(ctx["redis"])
-    for job_id in ids:
-        await enqueuer.enqueue(job_id)
-    await lease.recover_expired(
-        ctx["session_factory"], enqueuer.enqueue, CFG, ctx.get("owner", "sweeper")
-    )
-    return len(ids)
-
-
-async def retention_job(ctx: dict[str, Any]) -> None:
-    """Daily purge of old records and stale workspaces (FR-25)."""
-    settings = ctx["settings"]
-    root = Path(settings.workspace_root) if settings.workspace_root else None
-    await asyncio.to_thread(run_retention, ctx["session_factory"], settings, workspace_root=root)
-
-
 async def on_startup(ctx: dict[str, Any]) -> None:
     """One DB engine, HTTP client, breaker registry and LLM Provider per worker process, reused
-    by every job. Redis is ARQ's own connection (ctx["redis"])."""
+    by every job."""
     from pr_review.core.redaction import register_settings
     from pr_review.core.settings import get_settings
     from pr_review.jobs.stages import Pipeline
@@ -353,26 +286,3 @@ async def on_shutdown(ctx: dict[str, Any]) -> None:
         await ctx["http"].aclose()
     if "engine" in ctx:
         ctx["engine"].dispose()
-
-
-def redis_settings() -> RedisSettings:
-    return RedisSettings.from_dsn(os.environ.get("REDIS_URL", "redis://localhost:6379"))
-
-
-async def create_enqueuer() -> ArqEnqueuer:
-    return ArqEnqueuer(await create_pool(redis_settings()))
-
-
-class WorkerSettings:
-    functions = [process_job]
-    cron_jobs = [
-        cron(sweep_stale_queued, second=set(range(0, 60, CFG.sweep_interval_seconds))),
-        cron(retention_job, hour=CFG.retention_hour_utc, minute=0, second=0, timeout=3600),
-    ]
-    timezone = UTC
-    on_startup = on_startup
-    on_shutdown = on_shutdown
-    redis_settings = redis_settings()
-    max_jobs = CFG.worker_max_jobs
-    job_timeout = CFG.job_deadline_seconds  # arq default (300 s) would cut stages short
-    keep_result = 0
