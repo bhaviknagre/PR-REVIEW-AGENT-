@@ -10,10 +10,10 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from pr_review.api.app import create_app
 from pr_review.core.settings import Settings
-from pr_review.pipeline import cli, state
-from pr_review.storage.models import Base, Event, Job, LlmCall, StageAttempt
+from pr_review.jobs import cli, state
+from pr_review.store.models import Base, Event, Job, LlmCall, StageAttempt
+from pr_review.web.app import create_app
 
 TOKEN = "admin-token-for-tests"
 H = {"Authorization": f"Bearer {TOKEN}"}

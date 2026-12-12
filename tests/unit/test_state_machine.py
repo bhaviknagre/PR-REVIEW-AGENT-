@@ -16,9 +16,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from pr_review.core.settings import WorkerConfig
-from pr_review.pipeline import lease, queue, retry, state
-from pr_review.storage.models import Base, Event, Job, StageAttempt
-from pr_review.storage.repositories import JobRepository
+from pr_review.jobs import lease, queue, retry, state
+from pr_review.store.models import Base, Event, Job, StageAttempt
+from pr_review.store.repositories import JobRepository
 
 TTL = timedelta(minutes=5)
 

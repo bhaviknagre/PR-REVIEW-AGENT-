@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
 
 if TYPE_CHECKING:
-    from pr_review.connectors.github.client import PullRequest
+    from pr_review.github.client import PullRequest
 
 
 @dataclass(frozen=True)

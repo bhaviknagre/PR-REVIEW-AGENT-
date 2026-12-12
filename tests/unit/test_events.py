@@ -6,7 +6,7 @@ from sqlalchemy import create_engine, delete, event, text, update
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from pr_review.storage.events import (
+from pr_review.store.events import (
     AppendOnlyViolation,
     DecisionV1,
     EventRepository,
@@ -14,8 +14,8 @@ from pr_review.storage.events import (
     StageStartedV1,
     UnknownSchemaVersion,
 )
-from pr_review.storage.models import Base, Event, Job
-from pr_review.storage.repositories import DeliveryKeyRepository, JobRepository
+from pr_review.store.models import Base, Event, Job
+from pr_review.store.repositories import DeliveryKeyRepository, JobRepository
 
 
 @pytest.fixture

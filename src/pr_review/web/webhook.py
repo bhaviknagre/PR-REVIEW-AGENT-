@@ -12,8 +12,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 
 from pr_review.core.settings import Settings
-from pr_review.pipeline.supersede import supersede_older
-from pr_review.storage.repositories import DeliveryKeyRepository, JobRepository
+from pr_review.jobs.supersede import supersede_older
+from pr_review.store.repositories import DeliveryKeyRepository, JobRepository
 
 log = logging.getLogger(__name__)
 ACTIONS = frozenset({"opened", "synchronize", "reopened", "ready_for_review"})

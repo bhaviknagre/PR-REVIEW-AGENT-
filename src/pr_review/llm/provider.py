@@ -24,8 +24,8 @@ import litellm  # noqa: E402
 from pr_review.core.metrics import record_llm_call  # noqa: E402
 from pr_review.core.redaction import redact  # noqa: E402
 from pr_review.core.settings import Settings  # noqa: E402
+from pr_review.jobs.retry import MAX_HINT_SECONDS, retry_after  # noqa: E402
 from pr_review.llm.resilience import BreakerRegistry  # noqa: E402
-from pr_review.pipeline.retry import MAX_HINT_SECONDS, retry_after  # noqa: E402
 
 # Prompts reach LiteLLM's loggers at DEBUG/INFO; pin them to WARNING and cut propagation so no
 # app/root log level can ever print prompt content (NFR-5).

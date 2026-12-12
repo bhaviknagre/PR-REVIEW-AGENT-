@@ -43,7 +43,7 @@ from test_stages import (  # noqa: F401
 )
 
 from pr_review.core.logging import JsonFormatter
-from pr_review.storage.sanitize import leaks
+from pr_review.store.sanitize import leaks
 
 pytestmark = [pytest.mark.github, pytest.mark.llm, pytest.mark.docker]
 pytestmark.append(pytest.mark.skipif(bool(_WHY), reason=_WHY or "x"))

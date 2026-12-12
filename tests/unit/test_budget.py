@@ -35,8 +35,8 @@ from pr_review.llm.budget import (  # noqa: E402
     provider_hooks,
 )
 from pr_review.llm.provider import BudgetExceeded, CallRecord, Provider  # noqa: E402
-from pr_review.storage.models import LlmCall  # noqa: E402
-from pr_review.storage.repositories import JobRepository  # noqa: E402
+from pr_review.store.models import LlmCall  # noqa: E402
+from pr_review.store.repositories import JobRepository  # noqa: E402
 
 pytestmark = [pytest.mark.docker, pytest.mark.llm, pytest.mark.anyio]
 ROOT = Path(__file__).resolve().parents[2]
@@ -80,7 +80,7 @@ def engine() -> Iterator[Engine]:
         else:
             pytest.fail("postgres did not become ready")
         cfg = Config(str(ROOT / "alembic.ini"))
-        cfg.set_main_option("script_location", str(ROOT / "src/pr_review/storage/migrations"))
+        cfg.set_main_option("script_location", str(ROOT / "src/pr_review/store/migrations"))
         with eng.connect() as conn:
             cfg.attributes["connection"] = conn
             command.upgrade(cfg, "head")

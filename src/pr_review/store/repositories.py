@@ -6,8 +6,8 @@ from sqlalchemy import select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
-from pr_review.storage.events import EventRepository
-from pr_review.storage.models import DeliveryKey, Job
+from pr_review.store.events import EventRepository
+from pr_review.store.models import DeliveryKey, Job
 
 __all__ = ["DeliveryKeyRepository", "EventRepository", "JobRepository"]
 

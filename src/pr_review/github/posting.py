@@ -16,8 +16,8 @@ from typing import Any, Literal, Protocol
 
 import httpx
 
-from pr_review.connectors.base import PullRequestRef
-from pr_review.connectors.github.auth import (
+from pr_review.core.redaction import redact
+from pr_review.github.auth import (
     API,
     Forbidden,
     GitHubAppAuth,
@@ -26,7 +26,8 @@ from pr_review.connectors.github.auth import (
     Unauthorized,
     Unavailable,
 )
-from pr_review.connectors.github.client import (
+from pr_review.github.base import PullRequestRef
+from pr_review.github.client import (
     API_VERSION,
     MAX_RATE_WAIT,
     TIMEOUT,
@@ -34,7 +35,6 @@ from pr_review.connectors.github.client import (
     GitHubClient,
     RateLimited,
 )
-from pr_review.core.redaction import redact
 from pr_review.review.aggregate import InlineComment, ReviewPlan
 from pr_review.review.summary import esc
 

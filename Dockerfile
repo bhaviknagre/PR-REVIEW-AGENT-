@@ -18,13 +18,13 @@ WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 COPY alembic.ini ./
 # alembic reads script_location relative to /app, so the migrations live there too
-COPY src/pr_review/storage/migrations ./src/pr_review/storage/migrations
+COPY src/pr_review/store/migrations ./src/pr_review/store/migrations
 COPY <<'SH' /usr/local/bin/entry
 #!/bin/sh
 set -e
 case "$1" in
-  api)     exec uvicorn pr_review.api.app:create_app --factory --host 0.0.0.0 --port 8000 ;;
-  worker)  exec arq pr_review.pipeline.queue.WorkerSettings ;;
+  api)     exec uvicorn pr_review.web.app:create_app --factory --host 0.0.0.0 --port 8000 ;;
+  worker)  exec arq pr_review.jobs.queue.WorkerSettings ;;
   migrate) exec alembic upgrade head ;;
   *)       exec "$@" ;;
 esac

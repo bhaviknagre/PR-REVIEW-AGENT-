@@ -33,14 +33,14 @@ from sqlalchemy import create_engine, select, text, update
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from pr_review.connectors.github.auth import API, GitHubAppAuth
 from pr_review.core.settings import Settings
+from pr_review.github.auth import API, GitHubAppAuth
+from pr_review.jobs import lease, queue, state
+from pr_review.jobs.stages import Pipeline
 from pr_review.llm.budget import provider_hooks
 from pr_review.llm.provider import Provider
 from pr_review.llm.resilience import BreakerRegistry
-from pr_review.pipeline import lease, queue, state
-from pr_review.pipeline.stages import Pipeline
-from pr_review.storage.models import (
+from pr_review.store.models import (
     Comment,
     Event,
     Finding,
@@ -48,7 +48,7 @@ from pr_review.storage.models import (
     LlmCall,
     StageAttempt,
 )
-from pr_review.storage.repositories import JobRepository
+from pr_review.store.repositories import JobRepository
 
 pytestmark = [pytest.mark.github, pytest.mark.llm, pytest.mark.docker]
 
@@ -153,7 +153,7 @@ def engine() -> Iterator[Engine]:
         else:
             pytest.fail("postgres did not become ready")
         cfg = Config(str(ROOT / "alembic.ini"))
-        cfg.set_main_option("script_location", str(ROOT / "src/pr_review/storage/migrations"))
+        cfg.set_main_option("script_location", str(ROOT / "src/pr_review/store/migrations"))
         with eng.connect() as conn:
             cfg.attributes["connection"] = conn
             command.upgrade(cfg, "head")

@@ -9,7 +9,8 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from pydantic import SecretStr
 
-from pr_review.connectors.github.auth import (
+from pr_review.core import redaction
+from pr_review.github.auth import (
     Forbidden,
     GitHubAppAuth,
     GitHubAuthError,
@@ -17,7 +18,6 @@ from pr_review.connectors.github.auth import (
     Unauthorized,
     Unavailable,
 )
-from pr_review.core import redaction
 
 _KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 PRIV = _KEY.private_bytes(

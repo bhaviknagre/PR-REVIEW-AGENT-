@@ -12,8 +12,8 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from pr_review.connectors.base import CloneCredential
 from pr_review.core.redaction import redact, register_secrets
+from pr_review.github.base import CloneCredential
 
 log = logging.getLogger(__name__)
 

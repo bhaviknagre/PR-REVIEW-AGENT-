@@ -19,18 +19,18 @@ from sqlalchemy import create_engine, func, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import sessionmaker
 
-from pr_review.connectors.base import PullRequestRef
-from pr_review.connectors.github import auth as gh_auth
-from pr_review.connectors.github import client as gh_client
-from pr_review.connectors.github import posting as gh_posting
-from pr_review.connectors.github.auth import GitHubAppAuth
-from pr_review.connectors.github.client import GitHubClient
-from pr_review.connectors.github.posting import Posted, ReviewPoster, Skipped
+from pr_review.github import auth as gh_auth
+from pr_review.github import client as gh_client
+from pr_review.github import posting as gh_posting
+from pr_review.github.auth import GitHubAppAuth
+from pr_review.github.base import PullRequestRef
+from pr_review.github.client import GitHubClient
+from pr_review.github.posting import Posted, ReviewPoster, Skipped
+from pr_review.jobs.stages import DbReviewStore
 from pr_review.parsers.chunker import ChunkPlan
-from pr_review.pipeline.stages import DbReviewStore
 from pr_review.review.aggregate import aggregate
-from pr_review.storage.models import Comment
-from pr_review.storage.repositories import JobRepository
+from pr_review.store.models import Comment
+from pr_review.store.repositories import JobRepository
 
 pytestmark = pytest.mark.docker
 ROOT = Path(__file__).resolve().parents[2]
@@ -67,7 +67,7 @@ def engine() -> Iterator[Engine]:
         else:
             pytest.fail("postgres did not become ready")
         cfg = Config(str(ROOT / "alembic.ini"))
-        cfg.set_main_option("script_location", str(ROOT / "src/pr_review/storage/migrations"))
+        cfg.set_main_option("script_location", str(ROOT / "src/pr_review/store/migrations"))
         with eng.connect() as conn:
             cfg.attributes["connection"] = conn
             command.upgrade(cfg, "head")

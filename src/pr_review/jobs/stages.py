@@ -28,12 +28,14 @@ from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from pr_review.connectors.base import CloneCredential, PullRequestRef
-from pr_review.connectors.github.auth import GitHubAppAuth
-from pr_review.connectors.github.client import GitHubClient, PullRequest
-from pr_review.connectors.github.posting import Posted, ReviewPoster
 from pr_review.core.repo_config import RepoConfig, RepoLimits, load_repo_config
 from pr_review.core.settings import Settings
+from pr_review.github.auth import GitHubAppAuth
+from pr_review.github.base import CloneCredential, PullRequestRef
+from pr_review.github.client import GitHubClient, PullRequest
+from pr_review.github.posting import Posted, ReviewPoster
+from pr_review.jobs import state
+from pr_review.jobs.supersede import CANCELLED
 from pr_review.llm.analyze import analyze_chunk
 from pr_review.llm.budget import degraded_notice
 from pr_review.llm.provider import BudgetExceeded, Provider
@@ -41,8 +43,6 @@ from pr_review.parsers.chunker import ChunkPlan, chunk_diff
 from pr_review.parsers.context import attach_context
 from pr_review.parsers.coverage import CoverageResult
 from pr_review.parsers.tests import ParseError, TestRunResult
-from pr_review.pipeline import state
-from pr_review.pipeline.supersede import CANCELLED
 from pr_review.review.aggregate import Counts, ReviewPlan, aggregate
 from pr_review.review.correlate import correlate
 from pr_review.review.models import FailedCategory, FailedChunk, Finding
@@ -54,11 +54,11 @@ from pr_review.runner.install import install_deps
 from pr_review.runner.sandbox import SandboxSpec
 from pr_review.runner.select import TestOutcome, changed_paths, run_project_tests, strip_control
 from pr_review.runner.workspace import Workspace, workspace
-from pr_review.storage.events import EventPayload, EventRepository, register
-from pr_review.storage.models import Comment, Event, Job
-from pr_review.storage.models import Finding as FindingRow
-from pr_review.storage.models import TestRun as TestRunRow
-from pr_review.storage.sanitize import sanitize_obj, sanitize_opt, sanitize_text
+from pr_review.store.events import EventPayload, EventRepository, register
+from pr_review.store.models import Comment, Event, Job
+from pr_review.store.models import Finding as FindingRow
+from pr_review.store.models import TestRun as TestRunRow
+from pr_review.store.sanitize import sanitize_obj, sanitize_opt, sanitize_text
 
 log = logging.getLogger(__name__)
 

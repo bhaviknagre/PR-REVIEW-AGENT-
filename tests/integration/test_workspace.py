@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from pr_review.connectors.base import CloneCredential
+from pr_review.github.base import CloneCredential
 from pr_review.runner import workspace as wsmod
 from pr_review.runner.workspace import (
     GitCommandError,

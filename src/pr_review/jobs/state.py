@@ -11,14 +11,14 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
-from pr_review.storage.events import (
+from pr_review.store.events import (
     DecisionV1,
     EventRepository,
     StageFinishedV1,
     StageStartedV1,
 )
-from pr_review.storage.models import Job, StageAttempt
-from pr_review.storage.sanitize import sanitize_text
+from pr_review.store.models import Job, StageAttempt
+from pr_review.store.sanitize import sanitize_text
 
 # SPEC FR-22 stage order. Handlers are injected by the worker; this is only the sequence.
 STAGES = ("fetch", "detect", "test", "parse", "analyse", "aggregate", "post")
@@ -32,7 +32,7 @@ TRANSITIONS: dict[str, frozenset[str]] = {
     RUNNING: frozenset({SUCCEEDED, FAILED, DEAD_LETTER, SUPERSEDED, CANCELLED, QUEUED}),
     FAILED: frozenset({QUEUED, DEAD_LETTER}),
     SUCCEEDED: frozenset(),
-    # dead_letter -> queued is the operator requeue override (api/admin.py).
+    # dead_letter -> queued is the operator requeue override (web/admin.py).
     DEAD_LETTER: frozenset({QUEUED}),
     SUPERSEDED: frozenset(),
     CANCELLED: frozenset(),

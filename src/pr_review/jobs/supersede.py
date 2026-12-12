@@ -14,8 +14,8 @@ from datetime import UTC, datetime
 from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
-from pr_review.storage.events import DecisionV1, EventRepository
-from pr_review.storage.models import Job
+from pr_review.store.events import DecisionV1, EventRepository
+from pr_review.store.models import Job
 
 ACTIVE = ("queued", "running")
 CANCELLED = ("superseded", "cancelled")

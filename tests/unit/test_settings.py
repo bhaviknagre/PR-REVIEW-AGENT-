@@ -187,7 +187,7 @@ def test_github_limits_must_be_positive(monkeypatch: pytest.MonkeyPatch, name: s
 
 def test_analyse_timeout_default_env_and_stage_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     from pr_review.core.settings import WorkerConfig
-    from pr_review.pipeline.lease import stage_timeout
+    from pr_review.jobs.lease import stage_timeout
 
     monkeypatch.delenv("ANALYSE_TIMEOUT_SECONDS", raising=False)
     assert WorkerConfig().analyse_timeout_seconds == 1200.0

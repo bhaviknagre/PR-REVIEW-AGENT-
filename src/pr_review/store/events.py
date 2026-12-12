@@ -14,7 +14,7 @@ from sqlalchemy import event, select
 from sqlalchemy.orm import ORMExecuteState, Session
 from sqlalchemy.orm.session import SessionTransaction
 
-from pr_review.storage.models import Event
+from pr_review.store.models import Event
 
 
 class EventLogError(Exception):

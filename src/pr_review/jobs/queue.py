@@ -20,10 +20,10 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from pr_review.core.metrics import observe_stage, record_job_finished, set_queue_gauges
 from pr_review.core.settings import WorkerConfig
-from pr_review.pipeline import lease, retry, state
-from pr_review.pipeline.supersede import is_cancelled
-from pr_review.storage.models import Job
-from pr_review.storage.retention import run_retention
+from pr_review.jobs import lease, retry, state
+from pr_review.jobs.supersede import is_cancelled
+from pr_review.store.models import Job
+from pr_review.store.retention import run_retention
 
 log = logging.getLogger(__name__)
 
@@ -211,10 +211,10 @@ async def on_startup(ctx: dict[str, Any]) -> None:
     by every job. Redis is ARQ's own connection (ctx["redis"])."""
     from pr_review.core.redaction import register_settings
     from pr_review.core.settings import get_settings
+    from pr_review.jobs.stages import Pipeline
     from pr_review.llm.budget import provider_hooks
     from pr_review.llm.provider import Provider
     from pr_review.llm.resilience import BreakerRegistry
-    from pr_review.pipeline.stages import Pipeline
 
     settings = get_settings()
     register_settings(settings)

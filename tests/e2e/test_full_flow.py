@@ -61,12 +61,12 @@ from test_stages import (
     gh,
 )
 
-from pr_review.api.app import create_app
-from pr_review.connectors.github.auth import API, GitHubAppAuth
 from pr_review.core.settings import Settings
-from pr_review.pipeline import state
-from pr_review.storage.models import Comment, Finding, Job, LlmCall, StageAttempt
-from pr_review.storage.repositories import JobRepository
+from pr_review.github.auth import API, GitHubAppAuth
+from pr_review.jobs import state
+from pr_review.store.models import Comment, Finding, Job, LlmCall, StageAttempt
+from pr_review.store.repositories import JobRepository
+from pr_review.web.app import create_app
 
 pytestmark = [pytest.mark.e2e, pytest.mark.github, pytest.mark.llm, pytest.mark.docker]
 pytestmark.append(pytest.mark.skipif(bool(_WHY), reason=_WHY or "x"))
@@ -144,7 +144,7 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
         else:
             pytest.fail("postgres did not become ready")
         cfg = Config(str(ROOT / "alembic.ini"))
-        cfg.set_main_option("script_location", str(ROOT / "src/pr_review/storage/migrations"))
+        cfg.set_main_option("script_location", str(ROOT / "src/pr_review/store/migrations"))
         with engine.connect() as conn:
             cfg.attributes["connection"] = conn
             command.upgrade(cfg, "head")
@@ -166,7 +166,7 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
         }
         with log_path.open("wb") as log:
             worker = subprocess.Popen(
-                [sys.executable, "-m", "arq", "pr_review.pipeline.queue.WorkerSettings"],
+                [sys.executable, "-m", "arq", "pr_review.jobs.queue.WorkerSettings"],
                 env=worker_env, stdout=log, stderr=subprocess.STDOUT, cwd=ROOT,
             )  # fmt: skip
 

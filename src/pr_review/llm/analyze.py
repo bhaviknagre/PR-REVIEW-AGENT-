@@ -20,7 +20,7 @@ from pr_review.llm.guard import check_output, guard_messages, record_guard
 from pr_review.llm.provider import Provider
 from pr_review.parsers.chunker import Chunk
 from pr_review.review.models import FailedCategory, FailedChunk, Finding, FindingSet
-from pr_review.storage.events import EventRepository
+from pr_review.store.events import EventRepository
 
 PROMPT_VERSION = "v1"
 MAX_ATTEMPTS = 3  # first ask + 2 re-asks, per category

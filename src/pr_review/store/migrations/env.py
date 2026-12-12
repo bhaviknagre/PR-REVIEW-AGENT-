@@ -2,7 +2,7 @@ from alembic import context
 from sqlalchemy import create_engine
 
 from pr_review.core.settings import get_settings
-from pr_review.storage.models import Base
+from pr_review.store.models import Base
 
 target_metadata = Base.metadata
 

@@ -6,14 +6,14 @@ from typing import Any
 import httpx
 import pytest
 
-from pr_review.connectors.base import PullRequestRef
-from pr_review.connectors.github.auth import (
+from pr_review.github.auth import (
     Forbidden,
     NotFound,
     Unauthorized,
     Unavailable,
 )
-from pr_review.connectors.github.client import (
+from pr_review.github.base import PullRequestRef
+from pr_review.github.client import (
     API_VERSION,
     DiffTooLarge,
     GitHubClient,

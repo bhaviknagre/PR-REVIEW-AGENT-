@@ -20,8 +20,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from pr_review.core.metrics import DLQ_SIZE, record_job_finished
 from pr_review.core.settings import WorkerConfig
-from pr_review.pipeline import retry, state
-from pr_review.storage.models import Job, StageAttempt
+from pr_review.jobs import retry, state
+from pr_review.store.models import Job, StageAttempt
 
 # Seconds per stage (NFR-9); analyse uses WorkerConfig.analyse_timeout_seconds, unlisted stages
 # use WorkerConfig.stage_timeout_seconds.

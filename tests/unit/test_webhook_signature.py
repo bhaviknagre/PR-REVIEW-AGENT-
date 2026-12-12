@@ -4,9 +4,9 @@ import hmac
 import pytest
 from fastapi.testclient import TestClient
 
-from pr_review.api import webhook
-from pr_review.api.app import create_app
 from pr_review.core.settings import Settings
+from pr_review.web import webhook
+from pr_review.web.app import create_app
 
 SECRET = "whsec-test-secret"
 BODY = b'{"action": "opened"}'

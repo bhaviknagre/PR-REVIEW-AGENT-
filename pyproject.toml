@@ -26,7 +26,7 @@ dependencies = [
 ]
 
 [project.scripts]
-pr-review = "pr_review.pipeline.cli:main"
+pr-review = "pr_review.jobs.cli:main"
 
 [dependency-groups]
 dev = [

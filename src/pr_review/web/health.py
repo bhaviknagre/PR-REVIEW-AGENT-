@@ -15,8 +15,8 @@ from starlette.concurrency import run_in_threadpool
 
 from pr_review.core.metrics import REGISTRY, set_queue_gauges
 from pr_review.core.redaction import redact_obj
-from pr_review.storage.events import EventRepository
-from pr_review.storage.models import Job
+from pr_review.store.events import EventRepository
+from pr_review.store.models import Job
 
 log = logging.getLogger(__name__)
 CHECK_TIMEOUT_S = 2.0

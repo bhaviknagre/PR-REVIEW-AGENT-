@@ -9,8 +9,7 @@ from typing import Any
 import httpx
 from pydantic import BaseModel, ConfigDict
 
-from pr_review.connectors.base import PullRequestRef
-from pr_review.connectors.github.auth import (
+from pr_review.github.auth import (
     API,
     Forbidden,
     GitHubAppAuth,
@@ -19,6 +18,7 @@ from pr_review.connectors.github.auth import (
     Unauthorized,
     Unavailable,
 )
+from pr_review.github.base import PullRequestRef
 
 API_VERSION = "2022-11-28"
 USER_AGENT = "pr-review/0.1"

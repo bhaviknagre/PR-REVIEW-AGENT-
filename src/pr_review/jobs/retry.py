@@ -16,17 +16,17 @@ from datetime import UTC, datetime, timedelta
 import httpx
 from sqlalchemy.orm import Session
 
-from pr_review.connectors.github.auth import Forbidden, NotFound, Unauthorized, Unavailable
-from pr_review.connectors.github.client import DiffTooLarge, RateLimited
 from pr_review.core.metrics import DLQ_SIZE, record_job_finished
-from pr_review.pipeline import state
+from pr_review.github.auth import Forbidden, NotFound, Unauthorized, Unavailable
+from pr_review.github.client import DiffTooLarge, RateLimited
+from pr_review.jobs import state
 from pr_review.runner.workspace import (
     GitTimeoutError,
     HeadMismatchError,
     WorkspaceTooLargeError,
 )
-from pr_review.storage.models import StageAttempt
-from pr_review.storage.sanitize import sanitize_text
+from pr_review.store.models import StageAttempt
+from pr_review.store.sanitize import sanitize_text
 
 MAX_MESSAGE = 200  # error text kept in records; long messages risk carrying source/diff text
 MAX_HINT_SECONDS = 3600.0

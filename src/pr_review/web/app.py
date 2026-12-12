@@ -14,13 +14,13 @@ from redis.asyncio import Redis
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import sessionmaker
 
-from pr_review.api import admin, health
-from pr_review.api.ratelimit import RateLimiter
-from pr_review.api.webhook import Enqueuer, router
 from pr_review.core.logging import configure_logging
 from pr_review.core.redaction import register_settings
 from pr_review.core.settings import Settings, get_settings
-from pr_review.pipeline.queue import create_enqueuer
+from pr_review.jobs.queue import create_enqueuer
+from pr_review.web import admin, health
+from pr_review.web.ratelimit import RateLimiter
+from pr_review.web.webhook import Enqueuer, router
 
 log = logging.getLogger(__name__)
 TIMELINE_PATH = "/jobs/{job_id}/timeline"

@@ -9,11 +9,11 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from pr_review.api.health import db_checker, redis_checker, router
 from pr_review.core.metrics import observe_stage, record_job_finished, record_llm_call
-from pr_review.storage.events import DecisionV1, EventRepository, StageFinishedV1, StageStartedV1
-from pr_review.storage.models import Base
-from pr_review.storage.repositories import JobRepository
+from pr_review.store.events import DecisionV1, EventRepository, StageFinishedV1, StageStartedV1
+from pr_review.store.models import Base
+from pr_review.store.repositories import JobRepository
+from pr_review.web.health import db_checker, redis_checker, router
 
 SECRET = "postgresql://user:hunter2secret@db.internal/prod"
 

@@ -29,9 +29,9 @@ from pr_review.llm.guard import (
 from pr_review.llm.provider import Provider
 from pr_review.parsers.chunker import chunk_diff
 from pr_review.review.models import FailedChunk, Finding, FindingSet
-from pr_review.storage.events import DecisionV1, EventRepository
-from pr_review.storage.models import Base
-from pr_review.storage.repositories import JobRepository
+from pr_review.store.events import DecisionV1, EventRepository
+from pr_review.store.models import Base
+from pr_review.store.repositories import JobRepository
 
 OLLAMA = os.environ.get("PR_REVIEW_TEST_OLLAMA", "http://localhost:11434")
 MODEL = os.environ.get("PR_REVIEW_TEST_LLM_MODEL", "ollama/qwen2.5-coder:1.5b")

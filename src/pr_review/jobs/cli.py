@@ -13,8 +13,8 @@ from typing import Any
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from pr_review.api import admin
 from pr_review.core.settings import get_settings
+from pr_review.web import admin
 
 
 def _parser() -> argparse.ArgumentParser:

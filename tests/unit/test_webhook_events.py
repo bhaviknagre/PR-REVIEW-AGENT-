@@ -10,9 +10,9 @@ from sqlalchemy import create_engine, event, func, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from pr_review.api.app import create_app
 from pr_review.core.settings import Settings
-from pr_review.storage.models import Base, DeliveryKey, Job
+from pr_review.store.models import Base, DeliveryKey, Job
+from pr_review.web.app import create_app
 
 SECRET = "whsec-test-secret"
 
