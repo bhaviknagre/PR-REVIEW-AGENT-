@@ -44,9 +44,9 @@ from stubs import (
     worker_env,
 )
 
-from pr_review.pipeline import state
-from pr_review.storage.models import Comment, DeliveryKey, Job, StageAttempt
-from pr_review.storage.repositories import JobRepository
+from pr_review.jobs import state
+from pr_review.store.models import Comment, DeliveryKey, Job, StageAttempt
+from pr_review.store.repositories import JobRepository
 
 pytestmark = [pytest.mark.perf, pytest.mark.docker]
 

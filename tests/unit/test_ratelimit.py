@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from redis.exceptions import ConnectionError as RedisConnectionError
 from starlette.requests import Request
 
-from pr_review.api.ratelimit import RateLimiter
+from pr_review.web.ratelimit import RateLimiter
 
 pytestmark = pytest.mark.anyio
 

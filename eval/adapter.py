@@ -13,11 +13,11 @@ from typing import Any
 
 from pr_review.core.repo_config import RepoConfig
 from pr_review.core.settings import Settings
-from pr_review.llm.analyze import analyze_chunk
+from pr_review.engine.analyze import analyze_chunk
 from pr_review.llm.provider import BudgetExceeded, Provider
-from pr_review.parsers.chunker import chunk_diff
-from pr_review.parsers.context import attach_context
-from pr_review.review.models import FailedChunk, Finding
+from pr_review.engine.chunker import chunk_diff
+from pr_review.engine.context import attach_context
+from pr_review.engine.models import FailedChunk, Finding
 
 DIFF_CACHE = Path("~/.cache/pr-review-eval/diffs").expanduser()
 MAX_CONTEXT_FILES = 40

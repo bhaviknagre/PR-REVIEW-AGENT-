@@ -6,14 +6,14 @@ from typing import Any
 import httpx
 import pytest
 
-from pr_review.connectors.base import PullRequestRef
-from pr_review.connectors.github.auth import (
+from pr_review.github.auth import (
     Forbidden,
     NotFound,
     Unauthorized,
     Unavailable,
 )
-from pr_review.connectors.github.client import (
+from pr_review.github.base import PullRequestRef
+from pr_review.github.client import (
     API_VERSION,
     DiffTooLarge,
     GitHubClient,
@@ -106,17 +106,6 @@ async def test_diff_accept_header_and_limit() -> None:
     with pytest.raises(DiffTooLarge) as e:
         await c.fetch_diff(PR)
     assert "xxx" not in str(e.value)
-
-
-@sync
-async def test_files_pagination_and_limit() -> None:
-    page1 = [{"filename": f"f{i}"} for i in range(100)]
-    c, reqs, _ = make([ok(json=page1), ok(json=[{"filename": "last"}])])
-    assert len(await c.fetch_files(PR)) == 101
-    assert "page=2" in str(reqs[1].url)
-    c, _, _ = make([ok(json=page1)], max_files=50)
-    with pytest.raises(DiffTooLarge):
-        await c.fetch_files(PR)
 
 
 @pytest.mark.parametrize(

@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from pr_review.llm.provider import BudgetExceeded, CallRecord
-from pr_review.storage.models import LlmCall
+from pr_review.store.models import LlmCall
 
 SessionFactory = Callable[[], Session]
 

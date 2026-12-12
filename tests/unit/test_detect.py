@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from pr_review.runner import detect as d
-from pr_review.runner.detect import Kind, Language, detect
+from pr_review.sandbox import detect as d
+from pr_review.sandbox.detect import Kind, Language, detect
 
 
 def mk(root: Path, files: dict[str, str]) -> Path:

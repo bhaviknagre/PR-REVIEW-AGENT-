@@ -35,8 +35,8 @@ from pr_review.llm.budget import (  # noqa: E402
     provider_hooks,
 )
 from pr_review.llm.provider import BudgetExceeded, CallRecord, Provider  # noqa: E402
-from pr_review.storage.models import LlmCall  # noqa: E402
-from pr_review.storage.repositories import JobRepository  # noqa: E402
+from pr_review.store.models import LlmCall  # noqa: E402
+from pr_review.store.repositories import JobRepository  # noqa: E402
 
 pytestmark = [pytest.mark.docker, pytest.mark.llm, pytest.mark.anyio]
 ROOT = Path(__file__).resolve().parents[2]
@@ -80,7 +80,7 @@ def engine() -> Iterator[Engine]:
         else:
             pytest.fail("postgres did not become ready")
         cfg = Config(str(ROOT / "alembic.ini"))
-        cfg.set_main_option("script_location", str(ROOT / "src/pr_review/storage/migrations"))
+        cfg.set_main_option("script_location", str(ROOT / "src/pr_review/store/migrations"))
         with eng.connect() as conn:
             cfg.attributes["connection"] = conn
             command.upgrade(cfg, "head")
@@ -166,14 +166,13 @@ async def test_real_call_persisted_then_cap_blocks_before_any_request(
     job = new_job(factory)
     base = dict(
         llm_review_model=MODEL,
-        llm_triage_model=MODEL,
         llm_fallback_models=[],
         ollama_api_base=OLLAMA,
         llm_job_budget_usd=1.0,
         llm_daily_budget_usd=1e9,
     )
     p = Provider(Settings.model_construct(**base), **provider_hooks(factory))  # type: ignore[arg-type]
-    res = await p.complete("triage", MSG, job_id=job, max_tokens=32)
+    res = await p.complete("review", MSG, job_id=job, max_tokens=32)
     assert res.text.strip()
     with factory() as s:
         row = s.scalars(select(LlmCall).where(LlmCall.job_id == job)).one()
@@ -190,7 +189,7 @@ async def test_real_call_persisted_then_cap_blocks_before_any_request(
             **provider_hooks(factory),
         )
         with pytest.raises(BudgetExceeded) as e1:
-            await blocked.complete("triage", MSG, job_id=job)
+            await blocked.complete("review", MSG, job_id=job)
         assert "job" in degraded_notice(e1.value)
 
         # Daily cap: set just below today's total spend.
@@ -201,7 +200,7 @@ async def test_real_call_persisted_then_cap_blocks_before_any_request(
             **provider_hooks(factory),
         )
         with pytest.raises(BudgetExceeded) as e2:
-            await capped.complete("triage", MSG, job_id=new_job(factory))
+            await capped.complete("review", MSG, job_id=new_job(factory))
         assert "daily" in degraded_notice(e2.value)
         assert fault.hits == []  # no request ever reached the server
     finally:

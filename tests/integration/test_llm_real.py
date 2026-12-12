@@ -73,7 +73,6 @@ def settings(base: str = OLLAMA, **kw: object) -> Settings:
     return Settings.model_construct(
         **{
             "llm_review_model": MODEL,
-            "llm_triage_model": MODEL,
             "llm_fallback_models": [],
             "ollama_api_base": base,
             **kw,
@@ -95,9 +94,7 @@ def tokens(model: str) -> float:
     )
 
 
-@pytest.mark.parametrize(
-    ("role", "sid"), [("triage", "off_by_one"), ("review", "none_dereference")]
-)
+@pytest.mark.parametrize(("role", "sid"), [("review", "none_dereference")])
 async def test_real_roles(role: Role, sid: str) -> None:
     recs: list[CallRecord] = []
     before = tokens(MODEL)

@@ -11,13 +11,13 @@ from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from pr_review.connectors.github.auth import Forbidden, NotFound, Unauthorized, Unavailable
-from pr_review.connectors.github.client import DiffTooLarge, RateLimited
 from pr_review.core.metrics import DLQ_SIZE, JOBS
-from pr_review.pipeline import retry, state
-from pr_review.runner.workspace import GitTimeoutError, WorkspaceTooLargeError
-from pr_review.storage.models import Base, Event, Job, StageAttempt
-from pr_review.storage.repositories import JobRepository
+from pr_review.git.workspace import GitTimeoutError, WorkspaceTooLargeError
+from pr_review.github.auth import Forbidden, NotFound, Unauthorized, Unavailable
+from pr_review.github.client import DiffTooLarge, RateLimited
+from pr_review.jobs import retry, state
+from pr_review.store.models import Base, Event, Job, StageAttempt
+from pr_review.store.repositories import JobRepository
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 TOKEN = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3"

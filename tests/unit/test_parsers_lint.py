@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from pr_review.parsers import lint as L
-from pr_review.parsers.tests import MAX_INPUT_BYTES, ParseError
+from pr_review.signals import lint as L
+from pr_review.signals.tests import MAX_INPUT_BYTES, ParseError
 
 SECRET = "ghp_" + "a" * 30
 

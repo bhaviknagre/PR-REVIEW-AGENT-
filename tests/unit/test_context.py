@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from pr_review.parsers.chunker import Chunk, HunkRange
-from pr_review.parsers.context import attach_context
+from pr_review.engine.chunker import Chunk, HunkRange
+from pr_review.engine.context import attach_context
 
 PY = """import os
 import sys

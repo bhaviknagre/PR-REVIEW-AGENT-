@@ -15,9 +15,9 @@ from sqlalchemy import create_engine, delete, func, select, update
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
-from pr_review.storage.events import AppendOnlyViolation, EventRepository, StageStartedV1
-from pr_review.storage.models import Event, Job
-from pr_review.storage.repositories import DeliveryKeyRepository, JobRepository
+from pr_review.store.events import AppendOnlyViolation, EventRepository, StageStartedV1
+from pr_review.store.models import Event, Job
+from pr_review.store.repositories import DeliveryKeyRepository, JobRepository
 
 pytestmark = pytest.mark.docker
 ROOT = Path(__file__).resolve().parents[2]
@@ -53,7 +53,7 @@ def engine() -> Iterator[Engine]:
         else:
             pytest.fail("postgres did not become ready")
         cfg = Config(str(ROOT / "alembic.ini"))
-        cfg.set_main_option("script_location", str(ROOT / "src/pr_review/storage/migrations"))
+        cfg.set_main_option("script_location", str(ROOT / "src/pr_review/store/migrations"))
         with eng.connect() as conn:
             cfg.attributes["connection"] = conn
             command.upgrade(cfg, "head")
@@ -95,7 +95,7 @@ def test_job_delete_cascades_events(engine: Engine) -> None:
 def test_admin_requeue_state_machine(engine: Engine) -> None:
     from concurrent.futures import ThreadPoolExecutor
 
-    from pr_review.api.admin import requeue
+    from pr_review.web.admin import requeue
 
     with Session(engine) as s:
         dead = JobRepository(s).create("o/r", 50, "dl1", 7)

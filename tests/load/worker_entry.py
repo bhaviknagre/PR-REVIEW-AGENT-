@@ -3,15 +3,15 @@ hard-coded GitHub origins pointed at local servers (src has no setting for eithe
 
 `API` is copied into three modules at import, so each copy is redirected; `GITHUB` is the clone
 origin and git is allowed to speak file:// for it. Nothing else differs from `arq
-pr_review.pipeline.queue.WorkerSettings`.
+pr_review.jobs.queue.WorkerSettings`.
 """
 
 import functools
 import os
 
-from pr_review.connectors.github import auth, client, posting
-from pr_review.pipeline import stages
-from pr_review.pipeline.queue import WorkerSettings as WorkerSettings
+from pr_review.github import auth, client, posting
+from pr_review.jobs import stages
+from pr_review.jobs.queue import WorkerSettings as WorkerSettings
 
 _api = os.environ["STUB_GITHUB_API"]
 for _mod in (auth, client, posting):

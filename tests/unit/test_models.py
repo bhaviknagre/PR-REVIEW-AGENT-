@@ -11,7 +11,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from pr_review.storage import models as m
+from pr_review.store import models as m
 
 ROOT = Path(__file__).resolve().parents[2]
 TABLES = {
@@ -29,7 +29,7 @@ def _engine(tmp_path: Path) -> Engine:
 
 def _migrate(engine: Engine, action: str, rev: str) -> None:
     cfg = Config(str(ROOT / "alembic.ini"))
-    cfg.set_main_option("script_location", str(ROOT / "src/pr_review/storage/migrations"))
+    cfg.set_main_option("script_location", str(ROOT / "src/pr_review/store/migrations"))
     with engine.connect() as conn:
         cfg.attributes["connection"] = conn
         getattr(command, action)(cfg, rev)

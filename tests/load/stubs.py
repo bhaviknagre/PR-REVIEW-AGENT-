@@ -50,8 +50,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from pr_review.api.app import create_app
 from pr_review.core.settings import Settings
+from pr_review.web.app import create_app
 
 REPO = "acme/bench"
 INSTALLATION = 4242
@@ -129,7 +129,7 @@ def infra(tag: str) -> Iterator[Infra]:
         else:
             pytest.fail("postgres did not become ready")
         cfg = Config(str(ROOT / "alembic.ini"))
-        cfg.set_main_option("script_location", str(ROOT / "src/pr_review/storage/migrations"))
+        cfg.set_main_option("script_location", str(ROOT / "src/pr_review/store/migrations"))
         with engine.connect() as conn:
             cfg.attributes["connection"] = conn
             command.upgrade(cfg, "head")
@@ -541,7 +541,6 @@ def worker_env(
         "GITHUB_PRIVATE_KEY": st.pem,
         "GITHUB_WEBHOOK_SECRET": st.secret,
         "LLM_REVIEW_MODEL": LLM_MODEL,
-        "LLM_TRIAGE_MODEL": LLM_MODEL,
         "OLLAMA_API_BASE": llm.url,
         "WORKSPACE_ROOT": str(workspaces),
         "STUB_GITHUB_API": gh.url,

@@ -9,7 +9,7 @@ from pathlib import Path
 import docker
 import pytest
 
-from pr_review.runner.sandbox import (
+from pr_review.sandbox.sandbox import (
     LABEL,
     ImageNotAllowedError,
     SandboxError,

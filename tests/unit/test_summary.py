@@ -13,17 +13,17 @@ import pytest
 
 from pr_review.core.repo_config import Category, Severity
 from pr_review.core.settings import Settings
-from pr_review.llm.analyze import analyze_chunk
+from pr_review.engine.aggregate import ReviewPlan, aggregate
+from pr_review.engine.analyze import analyze_chunk
+from pr_review.engine.chunker import ChunkPlan, chunk_diff
+from pr_review.engine.correlate import correlate
+from pr_review.engine.models import FailedCategory, FailedChunk, Finding, FindingSet
+from pr_review.engine.static_checks import static_findings
+from pr_review.engine.summary import MAX_CHARS, esc, render_summary
 from pr_review.llm.budget import degraded_notice
 from pr_review.llm.provider import BudgetExceeded, Provider
-from pr_review.parsers.chunker import ChunkPlan, chunk_diff
-from pr_review.parsers.coverage import CoverageResult, parse_coverage_json
-from pr_review.parsers.tests import TestRunResult, parse_junit
-from pr_review.review.aggregate import ReviewPlan, aggregate
-from pr_review.review.correlate import correlate
-from pr_review.review.models import FailedCategory, FailedChunk, Finding, FindingSet
-from pr_review.review.static_checks import static_findings
-from pr_review.review.summary import MAX_CHARS, esc, render_summary
+from pr_review.signals.coverage import CoverageResult, parse_coverage_json
+from pr_review.signals.tests import TestRunResult, parse_junit
 
 OLLAMA = os.environ.get("PR_REVIEW_TEST_OLLAMA", "http://localhost:11434")
 MODEL = os.environ.get("PR_REVIEW_TEST_LLM_MODEL", "ollama/qwen2.5-coder:1.5b")
@@ -261,7 +261,6 @@ async def test_real_ollama_plan_renders(pipe: Pipeline) -> None:
         pytest.skip(f"Ollama unreachable at {OLLAMA}: {e}")
     s = Settings.model_construct(
         llm_review_model=MODEL,
-        llm_triage_model=MODEL,
         llm_fallback_models=[],
         ollama_api_base=OLLAMA,
     )

@@ -5,11 +5,11 @@ from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from pr_review.api.webhook import _persist
-from pr_review.pipeline.supersede import is_cancelled, supersede_older
-from pr_review.storage.events import DecisionV1, EventRepository
-from pr_review.storage.models import Base, Job
-from pr_review.storage.repositories import JobRepository
+from pr_review.jobs.supersede import is_cancelled, supersede_older
+from pr_review.store.events import DecisionV1, EventRepository
+from pr_review.store.models import Base, Job
+from pr_review.store.repositories import JobRepository
+from pr_review.web.webhook import _persist
 
 
 @pytest.fixture

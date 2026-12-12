@@ -24,8 +24,8 @@ import litellm  # noqa: E402
 from pr_review.core.metrics import record_llm_call  # noqa: E402
 from pr_review.core.redaction import redact  # noqa: E402
 from pr_review.core.settings import Settings  # noqa: E402
+from pr_review.jobs.retry import MAX_HINT_SECONDS, retry_after  # noqa: E402
 from pr_review.llm.resilience import BreakerRegistry  # noqa: E402
-from pr_review.pipeline.retry import MAX_HINT_SECONDS, retry_after  # noqa: E402
 
 # Prompts reach LiteLLM's loggers at DEBUG/INFO; pin them to WARNING and cut propagation so no
 # app/root log level can ever print prompt content (NFR-5).
@@ -43,9 +43,9 @@ litellm.suppress_debug_info = True
 if hasattr(litellm, "telemetry"):  # removed in newer releases; harmless where it still exists
     litellm.telemetry = False
 
-Role = Literal["review", "triage"]
+Role = Literal["review"]
 TIMEOUT_S = 120.0
-MAX_TOKENS: dict[str, int] = {"review": 4096, "triage": 1024}
+MAX_TOKENS: dict[str, int] = {"review": 4096}
 MAX_RETRIES = 3  # retries per model, so up to 4 attempts
 BACKOFF_BASE_S = 1.0
 BACKOFF_CAP_S = 30.0
@@ -144,8 +144,7 @@ class Provider:
         self._breakers = breakers or BreakerRegistry()
 
     def models_for(self, role: Role) -> list[str]:
-        primary = self._s.llm_review_model if role == "review" else self._s.llm_triage_model
-        return [primary, *self._s.llm_fallback_models]
+        return [self._s.llm_review_model, *self._s.llm_fallback_models]
 
     def _kwargs(self, model: str) -> dict[str, Any]:
         if model.startswith(("ollama/", "ollama_chat/")):

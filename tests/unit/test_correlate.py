@@ -9,11 +9,11 @@ from pathlib import Path
 import pytest
 
 from pr_review.core.repo_config import SEVERITY_ORDER, Category, Severity
-from pr_review.parsers.chunker import Chunk, chunk_diff
-from pr_review.parsers.coverage import CoverageResult, parse_coverage_json
-from pr_review.parsers.tests import Location, TestRunResult, parse_junit
-from pr_review.review.correlate import correlate
-from pr_review.review.models import Finding
+from pr_review.engine.chunker import Chunk, chunk_diff
+from pr_review.engine.correlate import correlate
+from pr_review.engine.models import Finding
+from pr_review.signals.coverage import CoverageResult, parse_coverage_json
+from pr_review.signals.tests import Location, TestRunResult, parse_junit
 
 GOOD = {
     "calc.py": (

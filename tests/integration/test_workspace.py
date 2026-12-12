@@ -6,9 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from pr_review.connectors.base import CloneCredential
-from pr_review.runner import workspace as wsmod
-from pr_review.runner.workspace import (
+from pr_review.git import workspace as wsmod
+from pr_review.git.workspace import (
     GitCommandError,
     GitTimeoutError,
     HeadMismatchError,
@@ -16,6 +15,7 @@ from pr_review.runner.workspace import (
     cleanup_stale,
     workspace,
 )
+from pr_review.github.base import CloneCredential
 
 TOKEN = "ghs_SuperSecretTokenValue1234567890abcd"
 CRED = CloneCredential("x-access-token", TOKEN)

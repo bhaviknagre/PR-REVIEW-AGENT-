@@ -7,7 +7,7 @@ from pathlib import Path
 import docker
 import pytest
 
-from pr_review.runner.install import DEPS_DIR, MANAGER_IMAGES, install_deps
+from pr_review.sandbox.install import DEPS_DIR, MANAGER_IMAGES, install_deps
 
 FX = Path(__file__).parent.parent / "fixtures" / "install"
 

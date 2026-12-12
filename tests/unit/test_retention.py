@@ -19,8 +19,8 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from pr_review.core.settings import Settings
-from pr_review.storage.events import AppendOnlyViolation
-from pr_review.storage.models import (
+from pr_review.store.events import AppendOnlyViolation
+from pr_review.store.models import (
     Comment,
     DeliveryKey,
     Event,
@@ -30,7 +30,7 @@ from pr_review.storage.models import (
     StageAttempt,
     TestRun,
 )
-from pr_review.storage.retention import LOCK_KEY, run_retention
+from pr_review.store.retention import LOCK_KEY, run_retention
 
 pytestmark = pytest.mark.docker
 ROOT = Path(__file__).resolve().parents[2]
@@ -68,7 +68,7 @@ def engine() -> Iterator[Engine]:
         else:
             pytest.fail("postgres did not become ready")
         cfg = Config(str(ROOT / "alembic.ini"))
-        cfg.set_main_option("script_location", str(ROOT / "src/pr_review/storage/migrations"))
+        cfg.set_main_option("script_location", str(ROOT / "src/pr_review/store/migrations"))
         with eng.connect() as conn:
             cfg.attributes["connection"] = conn
             command.upgrade(cfg, "head")

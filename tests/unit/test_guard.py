@@ -18,7 +18,9 @@ from sqlalchemy.pool import StaticPool
 
 from pr_review.core import redaction
 from pr_review.core.settings import Settings
-from pr_review.llm.analyze import MAX_ATTEMPTS, _parse, analyze_chunk, build_messages
+from pr_review.engine.analyze import MAX_ATTEMPTS, _parse, analyze_chunk, build_messages
+from pr_review.engine.chunker import chunk_diff
+from pr_review.engine.models import FailedChunk, Finding, FindingSet
 from pr_review.llm.guard import (
     GuardError,
     check_output,
@@ -27,11 +29,9 @@ from pr_review.llm.guard import (
     scan_untrusted,
 )
 from pr_review.llm.provider import Provider
-from pr_review.parsers.chunker import chunk_diff
-from pr_review.review.models import FailedChunk, Finding, FindingSet
-from pr_review.storage.events import DecisionV1, EventRepository
-from pr_review.storage.models import Base
-from pr_review.storage.repositories import JobRepository
+from pr_review.store.events import DecisionV1, EventRepository
+from pr_review.store.models import Base
+from pr_review.store.repositories import JobRepository
 
 OLLAMA = os.environ.get("PR_REVIEW_TEST_OLLAMA", "http://localhost:11434")
 MODEL = os.environ.get("PR_REVIEW_TEST_LLM_MODEL", "ollama/qwen2.5-coder:1.5b")
@@ -106,7 +106,7 @@ class _H(BaseHTTPRequestHandler):
 
 def provider(base: str) -> Provider:
     s = Settings.model_construct(
-        llm_review_model=MODEL, llm_triage_model=MODEL, llm_fallback_models=[], ollama_api_base=base
+        llm_review_model=MODEL, llm_fallback_models=[], ollama_api_base=base
     )
     return Provider(s, rng=lambda: 0.0)
 

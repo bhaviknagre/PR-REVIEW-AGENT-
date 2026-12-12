@@ -15,11 +15,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from pr_review.core.settings import Settings
-from pr_review.llm import analyze
-from pr_review.llm.analyze import MAX_ATTEMPTS, analyze_chunk, build_messages, load_prompt
+from pr_review.engine import analyze
+from pr_review.engine.analyze import MAX_ATTEMPTS, analyze_chunk, build_messages, load_prompt
+from pr_review.engine.chunker import chunk_diff
+from pr_review.engine.models import FailedChunk, Finding, FindingSet
 from pr_review.llm.provider import Provider
-from pr_review.parsers.chunker import chunk_diff
-from pr_review.review.models import FailedChunk, Finding, FindingSet
 
 pytestmark = [pytest.mark.llm, pytest.mark.anyio]
 
@@ -59,7 +59,7 @@ def _ollama_up() -> None:
 
 def provider(base: str) -> Provider:
     s = Settings.model_construct(
-        llm_review_model=MODEL, llm_triage_model=MODEL, llm_fallback_models=[], ollama_api_base=base
+        llm_review_model=MODEL, llm_fallback_models=[], ollama_api_base=base
     )
     return Provider(s, rng=lambda: 0.0)
 

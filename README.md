@@ -49,7 +49,6 @@ git clone <this repository> && cd pr-review
 cp .env.example .env            # required, then edit the values
 ./docker/sandbox/build.sh       # build the sandbox images
 ollama pull qwen2.5-coder:7b    # default review model
-ollama pull qwen2.5-coder:1.5b  # default triage model
 docker compose up -d --build
 curl -fsS http://localhost:8000/healthz   # {"status":"ok"}
 ```
@@ -107,7 +106,6 @@ In Compose, `DATABASE_URL` and `REDIS_URL` are overridden to point at the `postg
 | Variable | Default | Description |
 |---|---|---|
 | `LLM_REVIEW_MODEL` | `ollama/qwen2.5-coder:7b` | Model for the review step |
-| `LLM_TRIAGE_MODEL` | `ollama/qwen2.5-coder:1.5b` | Model for triage |
 | `LLM_FALLBACK_MODELS` | `[]` | JSON list tried after the primary, e.g. `["ollama/qwen2.5-coder:0.5b"]` |
 | `LLM_API_KEY` | unset | Key for hosted providers; not needed for Ollama |
 | `OLLAMA_API_BASE` | `http://localhost:11434` in code; `.env.example` sets `http://host.docker.internal:11434` | Ollama endpoint |
@@ -148,10 +146,9 @@ Models are named in LiteLLM format, `<provider>/<model>`. Models whose name star
 **Local Ollama (default):**
 
 ```sh
-ollama pull qwen2.5-coder:7b && ollama pull qwen2.5-coder:1.5b
+ollama pull qwen2.5-coder:7b
 # .env
 LLM_REVIEW_MODEL=ollama/qwen2.5-coder:7b
-LLM_TRIAGE_MODEL=ollama/qwen2.5-coder:1.5b
 OLLAMA_API_BASE=http://host.docker.internal:11434
 ```
 
@@ -162,7 +159,6 @@ Compose maps `host.docker.internal` to the host gateway so containers on Linux c
 ```sh
 # .env
 LLM_REVIEW_MODEL=anthropic/<model-name>      # or openai/<model-name>, etc.
-LLM_TRIAGE_MODEL=anthropic/<smaller-model>
 LLM_API_KEY=<your provider key>
 ```
 
@@ -196,7 +192,7 @@ uv run pytest -q
 
 Tests use real services and no mocks: Postgres, Redis, a Docker daemon (tests marked `docker`), a real Ollama server (tests marked `llm`), local HTTP fault-injection servers, and the real GitHub API with a dedicated sandbox App (tests marked `github`). Plan for these before running the full suite:
 
-- Ollama running locally with `qwen2.5-coder:7b` (review) and `qwen2.5-coder:1.5b` (triage) pulled. CI uses the smaller `qwen2.5-coder:0.5b`, selected with `PR_REVIEW_TEST_LLM_MODEL=ollama/qwen2.5-coder:0.5b`. `PR_REVIEW_TEST_OLLAMA` overrides the Ollama URL (default `http://localhost:11434`).
+- Ollama running locally with `qwen2.5-coder:7b` (review) pulled. CI uses the smaller `qwen2.5-coder:0.5b`, selected with `PR_REVIEW_TEST_LLM_MODEL=ollama/qwen2.5-coder:0.5b`. `PR_REVIEW_TEST_OLLAMA` overrides the Ollama URL (default `http://localhost:11434`).
 - Sandbox images built with `./docker/sandbox/build.sh` for sandbox tests.
 - Package cache: tests that run the sandbox install start a real caching PyPI mirror (`epicwink/proxpi:1.3.1`) via the session fixture `pkg_index` in `tests/conftest.py` and pass it as `SANDBOX_PIP_INDEX_URL`. Wheels are cached in the named Docker volume `pr-review-test-pkgcache`, which is intentionally kept across runs (the mirror container itself is removed after each session), so only the first run downloads. Remove it with `docker volume rm pr-review-test-pkgcache`; set `PR_REVIEW_TEST_NO_PKGCACHE=1` to test against real PyPI.
 - npm, Go and Rust install tests (`tests/integration/test_install_langs.py`) need the matching sandbox images and skip with a reason if they are not built.
@@ -208,8 +204,8 @@ To run the services from source instead of Compose, start Postgres and Redis, se
 
 ```sh
 uv run alembic upgrade head
-uv run uvicorn pr_review.api.app:create_app --factory --port 8000
-uv run arq pr_review.pipeline.queue.WorkerSettings
+uv run uvicorn pr_review.web.app:create_app --factory --port 8000
+uv run arq pr_review.jobs.queue.WorkerSettings
 ```
 
 ## Deployment
@@ -238,21 +234,21 @@ Compose services have resource limits (api 1 CPU/512 MB, worker 2 CPU/2 GB, Post
 
 ## Operator CLI and admin API
 
-The module `pr_review.pipeline.cli` (argparse program name `pr-review`) queries the database directly and prints JSON. `pyproject.toml` does not currently define a `[project.scripts]` entry, so no `pr-review` executable is installed; invoke the module:
+The module `pr_review.jobs.cli` (argparse program name `pr-review`) queries the database directly and prints JSON. `pyproject.toml` does not currently define a `[project.scripts]` entry, so no `pr-review` executable is installed; invoke the module:
 
 ```sh
-uv run python -m pr_review.pipeline.cli jobs list [--status STATUS]
-uv run python -m pr_review.pipeline.cli jobs show <job-uuid>
-uv run python -m pr_review.pipeline.cli dlq list
-uv run python -m pr_review.pipeline.cli dlq show <job-uuid>
-uv run python -m pr_review.pipeline.cli dlq requeue <job-uuid>
-uv run python -m pr_review.pipeline.cli costs
+uv run python -m pr_review.jobs.cli jobs list [--status STATUS]
+uv run python -m pr_review.jobs.cli jobs show <job-uuid>
+uv run python -m pr_review.jobs.cli dlq list
+uv run python -m pr_review.jobs.cli dlq show <job-uuid>
+uv run python -m pr_review.jobs.cli dlq requeue <job-uuid>
+uv run python -m pr_review.jobs.cli costs
 ```
 
 In Compose, run it in the api container (the entrypoint passes unknown commands through):
 
 ```sh
-docker compose run --rm api python -m pr_review.pipeline.cli dlq list
+docker compose run --rm api python -m pr_review.jobs.cli dlq list
 ```
 
 Exit codes: `0` ok, `1` not found (or not in the dead-letter queue), `2` usage or configuration error.
@@ -277,7 +273,7 @@ The worker launches sandboxes through the Docker daemon, so **access to the Dock
 - **Rootless Docker (recommended).** Run the daemon rootless (`dockerd-rootless-setuptool.sh install`) so a sandbox escape lands in an unprivileged user, not root. Mount the rootless socket (typically `$XDG_RUNTIME_DIR/docker.sock`) in place of `/var/run/docker.sock` in the worker's `volumes` in `docker-compose.yml`, and set `DOCKER_GID` to the socket's group as seen on the host. Docker Desktop is not rootless; the code only reports this, it does not enforce it.
 - **gVisor (`runsc`).** Install gVisor, register the runtime in `/etc/docker/daemon.json` (`"runtimes": {"runsc": {"path": "/usr/local/bin/runsc"}}`), and set `"default-runtime": "runsc"` so sandbox containers run in a user-space kernel. The sandbox does not select a runtime itself, so making `runsc` the daemon default is how it is applied. Combine it with rootless Docker where possible.
 - **Dedicated host.** Run the worker on a machine that holds no other secrets or workloads.
-- **Sandbox properties already enforced** (`src/pr_review/runner/sandbox.py`): non-root user, all capabilities dropped, default seccomp profile, `no-new-privileges`, read-only root filesystem, tmpfs `/tmp`, no network, no swap, process/CPU/memory/ulimit caps, empty environment, wall-clock kill, repo mounted read-only, only allowlisted images. Repository code never runs outside the sandbox.
+- **Sandbox properties already enforced** (`src/pr_review/sandbox/sandbox.py`): non-root user, all capabilities dropped, default seccomp profile, `no-new-privileges`, read-only root filesystem, tmpfs `/tmp`, no network, no swap, process/CPU/memory/ulimit caps, empty environment, wall-clock kill, repo mounted read-only, only allowlisted images. Repository code never runs outside the sandbox.
 - **Dependency install** is the only sandbox step with network access: it runs on a per-run internal Docker network behind an egress proxy that permits only `CONNECT <allowlisted host>:443`, with `pip --only-binary=:all:` by default so no source builds run.
 - **Secrets:** keep `.env` out of version control (it is git-ignored) and with mode `600`; secrets are never passed into sandboxes, prompts, logs or the database.
 - **Network:** expose only the reverse proxy; keep Postgres and Redis off public interfaces (the compose file publishes only port 8000). Restrict `/admin` and `/metrics` at the proxy.
@@ -290,7 +286,7 @@ The product makes only these outbound connections:
 | Destination | Purpose | When |
 |---|---|---|
 | GitHub (`api.github.com` for the API; `https` clone of the repository from GitHub) | Installation tokens, PR data, checkout, posting the review | Always |
-| The configured LLM endpoint | Review and triage prompts, which contain code from the PR | Local Ollama at `OLLAMA_API_BASE` by default (no third party); a hosted provider only if you configure one |
+| The configured LLM endpoint | Review prompts, which contain code from the PR | Local Ollama at `OLLAMA_API_BASE` by default (no third party); a hosted provider only if you configure one |
 | Allowlisted package registries: `pypi.org`, `files.pythonhosted.org`, `registry.npmjs.org`, `proxy.golang.org`, `index.crates.io`, `static.crates.io` | Dependency install inside the sandbox, via the allowlist egress proxy | During the install step (the installer currently uses pip only) |
 
 With the default local Ollama, repository code is sent to no third party. **No telemetry or usage data is sent to the vendor or any analytics service.** LiteLLM callbacks and logging hooks are disabled in `src/pr_review/llm/provider.py`, and its telemetry flag is set off where it exists. Test execution inside the sandbox has no network at all. If you use a hosted LLM, code from reviewed PRs is sent to that provider under its terms.
@@ -320,4 +316,4 @@ With the default local Ollama, repository code is sent to no third party. **No t
 
 **Sandbox image not found or not allowed.** Run `./docker/sandbox/build.sh`; image tags must match the allowlist exactly (`pr-review-sandbox-python:3.12`, `-node:20`, `-go:1.22`, `-rust:1.83`).
 
-**Tests fail locally.** Real services are required: Docker daemon, Postgres, Redis and Ollama with the expected models (`qwen2.5-coder:7b` and `:1.5b` locally, `:0.5b` in CI via `PR_REVIEW_TEST_LLM_MODEL`). Deselect groups with `-m "not docker"`, `-m "not llm"` or `-m "not github"`.
+**Tests fail locally.** Real services are required: Docker daemon, Postgres, Redis and Ollama with the expected models (`qwen2.5-coder:7b` locally, `:0.5b` in CI via `PR_REVIEW_TEST_LLM_MODEL`). Deselect groups with `-m "not docker"`, `-m "not llm"` or `-m "not github"`.

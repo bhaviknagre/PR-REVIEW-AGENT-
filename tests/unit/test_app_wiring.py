@@ -9,9 +9,9 @@ from fakeredis import FakeAsyncRedis
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, func, select
 
-from pr_review.api.app import create_app
 from pr_review.core.settings import Settings
-from pr_review.storage.models import Base, Job
+from pr_review.store.models import Base, Job
+from pr_review.web.app import create_app
 
 
 class Enq:
@@ -27,6 +27,7 @@ def make_settings() -> Settings:
         github_webhook_secret="whsec-test-secret",  # type: ignore[arg-type]
         database_url="postgresql://u:p@h/db",  # type: ignore[arg-type]
         redis_url="redis://h/0",  # type: ignore[arg-type]
+        admin_token=None,  # explicit: litellm's import loads .env into os.environ
     )
 
 
@@ -64,11 +65,11 @@ def test_shutdown_closes_owned_resources(tmp_path: Path, monkeypatch: pytest.Mon
     async def aclose() -> None:
         closed.append("redis")
 
-    monkeypatch.setattr("pr_review.api.app.Redis.from_url", lambda url: redis)
+    monkeypatch.setattr("pr_review.web.app.Redis.from_url", lambda url: redis)
     monkeypatch.setattr(redis, "aclose", aclose)
     url = f"sqlite:///{tmp_path / 'o.db'}"
     monkeypatch.setattr(
-        "pr_review.api.app.create_engine", lambda u, **k: _Eng(create_engine(url), closed)
+        "pr_review.web.app.create_engine", lambda u, **k: _Eng(create_engine(url), closed)
     )
     app = create_app(make_settings(), enqueuer=Enq())
     with TestClient(app):
